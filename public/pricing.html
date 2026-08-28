@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pricing — Resolve</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared.css">
+<style>
+  .pricing-grid{
+    display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap:18px; margin-top:20px;
+  }
+  .price-card{
+    background: var(--card); border:1px solid var(--card-border); border-radius: var(--radius);
+    padding:26px; display:flex; flex-direction:column;
+  }
+  .price-card.featured{ border-color: var(--amber); box-shadow: 0 0 0 1px rgba(242,169,59,.25); }
+  .price-tier{ font-family:'JetBrains Mono', monospace; font-size:11.5px; color: var(--cyan); text-transform:uppercase; letter-spacing:.1em; }
+  .price-amount{ font-family:'Fraunces', serif; font-size:38px; font-weight:500; margin:10px 0 4px; }
+  .price-amount span{ font-size:14px; color: var(--muted); font-family:'Inter'; }
+  .price-desc{ color: var(--muted); font-size:13.5px; margin-bottom:18px; }
+  .price-features{ list-style:none; padding:0; margin:0 0 24px; flex:1; }
+  .price-features li{
+    font-size:13.5px; color: var(--text); padding:7px 0; border-top:1px solid var(--card-border);
+    display:flex; gap:8px; align-items:flex-start;
+  }
+  .price-features li:first-child{ border-top:none; }
+  .price-features svg{ width:14px; height:14px; color: var(--cyan); flex-shrink:0; margin-top:2px; }
+  .note-box{
+    margin-top:32px; padding:16px 18px; border-radius:10px;
+    background: var(--bg-alt); border:1px solid var(--card-border);
+    font-size:13px; color: var(--muted); line-height:1.6;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <a href="/" class="logo"><span class="dot"></span>Resolve</a>
+    <nav id="navAuth"></nav>
+  </header>
+
+  <div class="page-eyebrow">// pricing</div>
+  <h1 class="page-title">Simple, usage-based pricing</h1>
+  <p class="page-sub">Start free. Upgrade when you're generating more than the free tier covers.</p>
+
+  <div class="pricing-grid">
+    <div class="price-card">
+      <div class="price-tier">Free</div>
+      <div class="price-amount">$0 <span>/ month</span></div>
+      <div class="price-desc">For trying it out.</div>
+      <ul class="price-features">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Limited monthly generations</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Image mode</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Generation history</li>
+      </ul>
+      <a href="/signup.html" class="btn btn-ghost btn-block">Get started</a>
+    </div>
+
+    <div class="price-card featured">
+      <div class="price-tier">Pro</div>
+      <div class="price-amount">$19 <span>/ month</span></div>
+      <div class="price-desc">For regular creators.</div>
+      <ul class="price-features">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Higher monthly generation limit</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Image, Reel &amp; Video modes</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Reference image uploads</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Priority generation queue</li>
+      </ul>
+      <a href="/signup.html" class="btn btn-primary btn-block">Get started</a>
+    </div>
+
+    <div class="price-card">
+      <div class="price-tier">Business</div>
+      <div class="price-amount">$49 <span>/ month</span></div>
+      <div class="price-desc">For teams and higher volume.</div>
+      <ul class="price-features">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Everything in Pro</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Multiple team members</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Social account auto-posting</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Priority support</li>
+      </ul>
+      <a href="/signup.html" class="btn btn-ghost btn-block">Get started</a>
+    </div>
+  </div>
+
+  <div class="note-box">
+    These prices and limits are placeholders for now — nothing here is
+    connected to real billing yet. Every account currently shows as "Free"
+    regardless of what's picked. Wiring this up for real needs a payment
+    processor (Stripe is the standard choice) plus usage metering tied to
+    each account's generation count.
+  </div>
+</div>
+
+<div class="wrap"><footer>Resolve — prompt to image, reel &amp; video.</footer></div>
+
+<script src="/app.js"></script>
+<script>Resolve.initNav();</script>
+
+</body>
+</html>

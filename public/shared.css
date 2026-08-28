@@ -1,0 +1,169 @@
+/* Resolve — shared design system for account pages (login, signup, pricing,
+   profile, settings, history). The homepage (index.html) keeps its own
+   self-contained <style> block since it has hero/particle-canvas rules
+   unique to it — but the tokens below match it exactly so every page reads
+   as the same product. */
+
+:root{
+  --bg: #14121a;
+  --bg-alt: #1b1824;
+  --card: #211e2b;
+  --card-border: #322d3f;
+  --text: #ede9e3;
+  --muted: #8b879a;
+  --amber: #f2a93b;
+  --cyan: #5fe1c9;
+  --violet: #b98ce0;
+  --radius: 14px;
+}
+*{ box-sizing:border-box; }
+html{ scroll-behavior:smooth; }
+body{
+  margin:0;
+  min-height:100svh;
+  background: radial-gradient(1200px 600px at 20% -10%, #221d2e 0%, var(--bg) 55%), var(--bg);
+  color: var(--text);
+  font-family: 'Inter', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a{ color:inherit; }
+
+.wrap{ max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+.wrap-narrow{ max-width: 480px; margin: 0 auto; padding: 0 24px; }
+
+header{
+  display:flex; align-items:center; justify-content:space-between;
+  padding: 28px 0;
+}
+.logo{
+  font-family:'Fraunces', serif; font-weight:600; font-size:22px;
+  letter-spacing: -0.02em;
+  display:flex; align-items:center; gap:10px;
+  text-decoration:none; color: var(--text);
+}
+.logo .dot{
+  width:9px; height:9px; border-radius:2px;
+  background: linear-gradient(135deg, var(--amber), var(--cyan));
+  transform: rotate(45deg);
+}
+nav{ display:flex; align-items:center; gap:20px; }
+nav a{
+  color: var(--muted); text-decoration:none; font-size:14px;
+  transition: color .15s ease;
+}
+nav a:hover{ color: var(--text); }
+
+/* buttons */
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  font-family:'Inter'; font-weight:600; font-size:14px;
+  padding: 11px 20px; border-radius: 10px; border:none; cursor:pointer;
+  text-decoration:none; transition: transform .15s ease, box-shadow .15s ease, opacity .15s ease;
+}
+.btn-primary{ background: linear-gradient(135deg, var(--amber), #e08a2a); color:#1a1508; }
+.btn-primary:hover{ transform: translateY(-1px); box-shadow: 0 8px 20px rgba(242,169,59,.18); }
+.btn-ghost{ background: transparent; border:1px solid var(--card-border); color: var(--text); }
+.btn-ghost:hover{ border-color:#4a4560; }
+.btn-block{ width:100%; }
+.btn:disabled{ opacity:.55; cursor:progress; transform:none; box-shadow:none; }
+
+/* nav auth area (populated by app.js) */
+.nav-auth{ display:flex; align-items:center; gap:12px; }
+.avatar{
+  width:34px; height:34px; border-radius:50%;
+  background: linear-gradient(135deg, var(--cyan), var(--violet));
+  color:#0d1a17; font-family:'Fraunces', serif; font-weight:600; font-size:14px;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; border:none; flex-shrink:0;
+}
+
+/* account side drawer — appended directly to <body> by app.js, deliberately
+   outside any page section's own layout/stacking context so it can never
+   overlap, or be overlapped by, anything on the page underneath it. */
+.side-drawer-backdrop{
+  position:fixed; inset:0; background: rgba(10,9,14,.55);
+  opacity:0; pointer-events:none; transition: opacity .25s ease;
+  z-index:200;
+}
+.side-drawer-backdrop.open{ opacity:1; pointer-events:auto; }
+.side-drawer{
+  position:fixed; top:0; right:0; height:100%; width:300px; max-width:86vw;
+  background: var(--card); border-left:1px solid var(--card-border);
+  transform: translateX(100%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
+  z-index:201; padding:20px; display:flex; flex-direction:column;
+  box-shadow: -20px 0 50px rgba(0,0,0,.35);
+}
+.side-drawer.open{ transform: translateX(0); }
+.side-drawer-head{
+  display:flex; align-items:center; gap:12px; padding-bottom:18px;
+  border-bottom:1px solid var(--card-border); margin-bottom:14px;
+}
+.side-drawer-close{
+  margin-left:auto; background:transparent; border:none; color: var(--muted);
+  cursor:pointer; padding:6px; border-radius:7px; flex-shrink:0;
+}
+.side-drawer-close:hover{ color: var(--text); background: var(--bg-alt); }
+.side-drawer-close svg{ width:16px; height:16px; display:block; }
+.side-drawer-nav{ display:flex; flex-direction:column; gap:2px; }
+.side-drawer-nav a{
+  display:block; padding:11px 10px; border-radius:8px;
+  color: var(--text); text-decoration:none; font-size:14.5px;
+  transition: background .15s ease;
+}
+.side-drawer-nav a:hover{ background: var(--bg-alt); }
+
+/* cards & forms */
+.card{
+  background: var(--card); border:1px solid var(--card-border); border-radius: var(--radius);
+  padding: 28px;
+}
+.page-eyebrow{
+  font-family:'JetBrains Mono', monospace; font-size:12px; letter-spacing:.14em;
+  text-transform:uppercase; color: var(--cyan); margin: 30px 0 12px;
+}
+.page-title{
+  font-family:'Fraunces', serif; font-weight:500; font-size: clamp(28px, 4vw, 40px);
+  line-height:1.08; letter-spacing:-0.01em; margin: 0 0 10px;
+}
+.page-sub{ color: var(--muted); font-size:15.5px; line-height:1.6; margin: 0 0 30px; max-width:520px; }
+
+label{
+  display:block; font-family:'JetBrains Mono', monospace; font-size:11.5px;
+  color: var(--muted); text-transform:uppercase; letter-spacing:.06em; margin: 16px 0 6px;
+}
+label:first-of-type{ margin-top:0; }
+input[type="text"], input[type="email"], input[type="password"]{
+  width:100%; background: var(--bg-alt); border:1px solid var(--card-border);
+  border-radius:9px; padding:11px 13px; color: var(--text); font-family:'Inter';
+  font-size:14.5px; outline:none; transition: border-color .15s ease;
+}
+input[type="text"]:focus, input[type="email"]:focus, input[type="password"]:focus{
+  border-color: var(--cyan);
+}
+.form-error{
+  background: rgba(224,90,90,.1); border:1px solid rgba(224,90,90,.35);
+  color:#f0a8a8; font-size:13px; padding:10px 12px; border-radius:8px; margin-top:16px;
+  display:none;
+}
+.form-error.show{ display:block; }
+.form-success{
+  background: rgba(95,225,201,.08); border:1px solid rgba(95,225,201,.3);
+  color: var(--cyan); font-size:13px; padding:10px 12px; border-radius:8px; margin-top:16px;
+  display:none;
+}
+.form-success.show{ display:block; }
+.form-foot{
+  margin-top:20px; font-size:13.5px; color: var(--muted); text-align:center;
+}
+.form-foot a{ color: var(--cyan); text-decoration:none; }
+.form-foot a:hover{ text-decoration:underline; }
+
+footer{
+  border-top: 1px solid var(--card-border); padding: 26px 0 50px; margin-top:60px;
+  color: #57536a; font-size:12.5px; font-family:'JetBrains Mono', monospace;
+}
+
+.loading-note{
+  color: var(--muted); font-family:'JetBrains Mono', monospace; font-size:12.5px;
+  padding: 40px 0; text-align:center;
+}

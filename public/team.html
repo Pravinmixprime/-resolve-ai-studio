@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Team — Resolve</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared.css">
+<style>
+  .member-row, .invite-row{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:10px 0; border-top:1px solid var(--card-border); gap:10px;
+  }
+  .member-row:first-child, .invite-row:first-child{ border-top:none; }
+  .member-name{ font-size:14px; }
+  .member-email{ font-size:12.5px; color:var(--muted); }
+  .role-badge{
+    font-family:'JetBrains Mono', monospace; font-size:10.5px; text-transform:uppercase;
+    letter-spacing:.06em; color: var(--amber); border:1px solid rgba(242,169,59,.35);
+    border-radius:999px; padding:2px 9px; margin-left:8px;
+  }
+  .link-box{
+    display:flex; gap:8px; margin-top:10px; align-items:center;
+  }
+  .link-box input{ flex:1; font-family:'JetBrains Mono', monospace; font-size:12px; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <a href="/" class="logo"><span class="dot"></span>Resolve</a>
+    <nav id="navAuth"></nav>
+  </header>
+
+  <div id="loading" class="loading-note">loading…</div>
+
+  <div id="content" style="display:none;">
+    <div class="page-eyebrow">// company workspace</div>
+    <h1 class="page-title">Team</h1>
+    <p class="page-sub">Everyone on a team shares one history — invite people by email so a company or group can work from the same pool of generations.</p>
+
+    <div id="noTeamCard" class="card" style="max-width:480px; display:none;">
+      <div style="font-family:'Fraunces', serif; font-size:17px; margin-bottom:10px;">You're not on a team yet</div>
+      <form id="createTeamForm">
+        <label for="teamName">Team name</label>
+        <input type="text" id="teamName" placeholder="Acme Inc." required>
+        <div class="form-error" id="createError"></div>
+        <button type="submit" class="btn btn-primary" style="margin-top:16px;">Create team</button>
+      </form>
+    </div>
+
+    <div id="teamCard" style="display:none;">
+      <div class="card" style="max-width:560px; margin-bottom:20px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+          <div style="font-family:'Fraunces', serif; font-size:19px;" id="teamNameDisplay"></div>
+          <span class="role-badge" id="myRoleBadge"></span>
+        </div>
+        <p style="color:var(--muted); font-size:13px; margin:0 0 14px;">Members see each other's generations in a shared history.</p>
+        <div id="membersList"></div>
+      </div>
+
+      <div class="card" style="max-width:560px; margin-bottom:20px;" id="inviteCard">
+        <div style="font-family:'Fraunces', serif; font-size:16px; margin-bottom:12px;">Invite by email</div>
+        <form id="inviteForm" style="display:flex; gap:8px; align-items:flex-end;">
+          <div style="flex:1;">
+            <label for="inviteEmail" style="margin-top:0;">Email address</label>
+            <input type="email" id="inviteEmail" placeholder="teammate@company.com" required>
+          </div>
+          <button type="submit" class="btn btn-primary" style="height:41px;">Invite</button>
+        </form>
+        <div class="form-error" id="inviteError"></div>
+        <div id="inviteResult" style="display:none; margin-top:14px;">
+          <div class="form-success show" id="inviteResultText"></div>
+          <div class="link-box">
+            <input type="text" id="inviteLinkInput" readonly>
+            <button class="btn btn-ghost" id="copyInviteLink" style="padding:9px 14px; font-size:12.5px;">Copy</button>
+          </div>
+        </div>
+        <div id="pendingInvites" style="margin-top:16px;"></div>
+      </div>
+
+      <div class="card" style="max-width:560px; border-color: rgba(224,90,90,.3);">
+        <div style="font-family:'Fraunces', serif; font-size:16px; margin-bottom:6px;">Leave team</div>
+        <p style="color:var(--muted); font-size:13px; margin:0 0 14px;" id="leaveNote"></p>
+        <div class="form-error" id="leaveError"></div>
+        <button class="btn btn-ghost" id="leaveTeamBtn">Leave team</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap"><footer>Resolve — prompt to image, reel &amp; video.</footer></div>
+
+<script src="/app.js"></script>
+<script>
+  let me = null;
+  let teamState = null;
+
+  async function loadTeam(){
+    const res = await fetch('/api/teams/me');
+    teamState = await res.json();
+    render();
+  }
+
+  function render(){
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+
+    if (!teamState.team){
+      document.getElementById('noTeamCard').style.display = 'block';
+      document.getElementById('teamCard').style.display = 'none';
+      return;
+    }
+
+    document.getElementById('noTeamCard').style.display = 'none';
+    document.getElementById('teamCard').style.display = 'block';
+    document.getElementById('teamNameDisplay').textContent = teamState.team.name;
+    document.getElementById('myRoleBadge').textContent = teamState.myRole;
+
+    document.getElementById('membersList').innerHTML = teamState.members.map(m => `
+      <div class="member-row">
+        <div>
+          <span class="member-name">${m.name}</span>
+          ${m.teamRole === 'owner' ? '<span class="role-badge">owner</span>' : ''}
+          <div class="member-email">${m.email}</div>
+        </div>
+        ${(teamState.myRole === 'owner' && m.id !== me.id)
+          ? `<button class="btn btn-ghost" data-remove="${m.id}" style="padding:6px 12px; font-size:12px;">Remove</button>`
+          : ''}
+      </div>`).join('');
+
+    document.querySelectorAll('[data-remove]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        await fetch('/api/teams/remove-member', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: Number(btn.dataset.remove) }),
+        });
+        loadTeam();
+      });
+    });
+
+    const inviteCard = document.getElementById('inviteCard');
+    inviteCard.style.display = teamState.myRole === 'owner' ? 'block' : 'none';
+
+    const pendingEl = document.getElementById('pendingInvites');
+    if (teamState.myRole === 'owner' && teamState.pendingInvites?.length){
+      pendingEl.innerHTML = '<div style="font-family:\'JetBrains Mono\', monospace; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:6px;">Pending invites</div>' +
+        teamState.pendingInvites.map(inv => `
+          <div class="invite-row">
+            <span style="font-size:13px;">${inv.email}</span>
+            <button class="btn btn-ghost" data-cancel="${inv.id}" style="padding:5px 10px; font-size:11.5px;">Cancel</button>
+          </div>`).join('');
+      document.querySelectorAll('[data-cancel]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          await fetch('/api/teams/cancel-invite', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ inviteId: Number(btn.dataset.cancel) }),
+          });
+          loadTeam();
+        });
+      });
+    } else {
+      pendingEl.innerHTML = '';
+    }
+
+    const isOwnerBlocked = teamState.myRole === 'owner' && teamState.members.length > 1;
+    document.getElementById('leaveNote').textContent = isOwnerBlocked
+      ? 'As owner, remove other members before you can leave (or wait for them to leave).'
+      : 'You\u2019ll lose access to the team\u2019s shared history. Your own past generations stay yours.';
+    document.getElementById('leaveTeamBtn').disabled = isOwnerBlocked;
+  }
+
+  (async function(){
+    me = await Resolve.requireAuth();
+    if (!me) return;
+    await loadTeam();
+
+    document.getElementById('createTeamForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorEl = document.getElementById('createError');
+      errorEl.classList.remove('show');
+      try {
+        const res = await fetch('/api/teams', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: document.getElementById('teamName').value }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not create team.');
+        loadTeam();
+      } catch (err) {
+        errorEl.textContent = err.message;
+        errorEl.classList.add('show');
+      }
+    });
+
+    document.getElementById('inviteForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorEl = document.getElementById('inviteError');
+      const resultEl = document.getElementById('inviteResult');
+      errorEl.classList.remove('show');
+      resultEl.style.display = 'none';
+      try {
+        const res = await fetch('/api/teams/invite', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: document.getElementById('inviteEmail').value }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not send invite.');
+        document.getElementById('inviteResultText').textContent = data.emailSent
+          ? `Invite emailed to ${data.invite.email}.`
+          : `Invite created — email isn't configured, so copy this link and send it yourself.`;
+        document.getElementById('inviteLinkInput').value = data.link;
+        resultEl.style.display = 'block';
+        document.getElementById('inviteEmail').value = '';
+        loadTeam();
+      } catch (err) {
+        errorEl.textContent = err.message;
+        errorEl.classList.add('show');
+      }
+    });
+
+    document.getElementById('copyInviteLink').addEventListener('click', async () => {
+      const input = document.getElementById('inviteLinkInput');
+      const ok = await Resolve.copyToClipboard(input.value);
+      const btn = document.getElementById('copyInviteLink');
+      btn.textContent = ok ? 'Copied!' : 'Copy failed';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1800);
+    });
+
+    document.getElementById('leaveTeamBtn').addEventListener('click', async () => {
+      const errorEl = document.getElementById('leaveError');
+      errorEl.classList.remove('show');
+      try {
+        const res = await fetch('/api/teams/leave', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not leave team.');
+        loadTeam();
+      } catch (err) {
+        errorEl.textContent = err.message;
+        errorEl.classList.add('show');
+      }
+    });
+  })();
+</script>
+
+</body>
+</html>

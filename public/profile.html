@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Profile — Resolve</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared.css">
+<style>
+  .profile-head{ display:flex; align-items:center; gap:16px; margin-bottom:26px; }
+  .profile-avatar{
+    width:56px; height:56px; border-radius:50%;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    color:#0d1a17; font-family:'Fraunces', serif; font-weight:600; font-size:20px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .plan-badge{
+    display:inline-block; font-family:'JetBrains Mono', monospace; font-size:10.5px;
+    text-transform:uppercase; letter-spacing:.08em; color: var(--amber);
+    border:1px solid rgba(242,169,59,.35); border-radius:999px; padding:3px 10px; margin-top:4px;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <a href="/" class="logo"><span class="dot"></span>Resolve</a>
+    <nav id="navAuth"></nav>
+  </header>
+
+  <div id="loading" class="loading-note">loading…</div>
+
+  <div id="content" style="display:none;">
+    <div class="page-eyebrow">// account</div>
+    <h1 class="page-title">Profile</h1>
+    <p class="page-sub">Your account details.</p>
+
+    <div class="card" style="max-width:480px;">
+      <div class="profile-head">
+        <div class="profile-avatar" id="avatarInitials"></div>
+        <div>
+          <div style="font-family:'Fraunces', serif; font-size:18px;" id="displayName"></div>
+          <div class="plan-badge" id="planBadge"></div>
+        </div>
+      </div>
+
+      <form id="profileForm">
+        <label for="name">Name</label>
+        <input type="text" id="name" required>
+
+        <label>Email</label>
+        <input type="email" id="email" disabled style="opacity:.6;">
+
+        <div class="form-error" id="formError"></div>
+        <div class="form-success" id="formSuccess"></div>
+
+        <button type="submit" class="btn btn-primary" style="margin-top:20px;" id="submitBtn">Save changes</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="wrap"><footer>Resolve — prompt to image, reel &amp; video.</footer></div>
+
+<script src="/app.js"></script>
+<script>
+  (async function(){
+    const user = await Resolve.requireAuth();
+    if (!user) return; // requireAuth already redirected
+
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+    document.getElementById('avatarInitials').textContent = Resolve.initials(user.name);
+    document.getElementById('displayName').textContent = user.name;
+    document.getElementById('planBadge').textContent = user.plan + ' plan';
+    document.getElementById('name').value = user.name;
+    document.getElementById('email').value = user.email;
+
+    const form = document.getElementById('profileForm');
+    const errorEl = document.getElementById('formError');
+    const successEl = document.getElementById('formSuccess');
+    const submitBtn = document.getElementById('submitBtn');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorEl.classList.remove('show');
+      successEl.classList.remove('show');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving…';
+      try {
+        const res = await fetch('/api/auth/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: document.getElementById('name').value }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not save changes.');
+        document.getElementById('displayName').textContent = data.user.name;
+        document.getElementById('avatarInitials').textContent = Resolve.initials(data.user.name);
+        successEl.textContent = 'Saved.';
+        successEl.classList.add('show');
+      } catch (err) {
+        errorEl.textContent = err.message;
+        errorEl.classList.add('show');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Save changes';
+      }
+    });
+  })();
+</script>
+
+</body>
+</html>

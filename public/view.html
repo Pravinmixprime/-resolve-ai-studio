@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shared from Resolve</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared.css">
+<style>
+  .viewer{ max-width:640px; margin: 40px auto 0; }
+  .media-frame{
+    border-radius:14px; overflow:hidden; border:1px solid var(--card-border);
+    background: var(--bg-alt); margin-bottom:18px;
+  }
+  .media-frame img, .media-frame video{ width:100%; display:block; }
+  .media-frame.reel{ max-width:320px; margin-left:auto; margin-right:auto; }
+  .meta-line{
+    display:flex; align-items:center; gap:8px; font-family:'JetBrains Mono', monospace;
+    font-size:12px; color:var(--muted); margin-bottom:8px;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <a href="/" class="logo"><span class="dot"></span>Resolve</a>
+    <nav id="navAuth"></nav>
+  </header>
+</div>
+
+<div class="viewer wrap">
+  <div id="loading" class="loading-note">loading shared result…</div>
+
+  <div id="content" style="display:none;">
+    <div class="meta-line"><span id="metaMode"></span> · <span id="metaDate"></span></div>
+    <div class="media-frame" id="mediaFrame"></div>
+    <p style="font-size:15px; line-height:1.6;" id="promptText"></p>
+    <div class="card" style="margin-top:20px;">
+      <p style="color:var(--muted); font-size:13.5px; margin:0 0 12px;">
+        This was generated on Resolve — a prompt-to-image, reel &amp; video studio.
+      </p>
+      <a href="/#create" class="btn btn-primary">Try it yourself</a>
+    </div>
+  </div>
+
+  <div id="errorState" style="display:none;">
+    <div class="card">
+      <div class="form-error show" id="errorText"></div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap"><footer>Resolve — prompt to image, reel &amp; video.</footer></div>
+
+<script src="/app.js"></script>
+<script>
+  Resolve.initNav();
+  (async function(){
+    const token = new URLSearchParams(window.location.search).get('token');
+    if (!token){
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('errorState').style.display = 'block';
+      document.getElementById('errorText').textContent = 'This link is missing its token.';
+      return;
+    }
+    try {
+      const res = await fetch(`/api/share/${token}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'This shared item could not be found.');
+      const item = data.item;
+
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('content').style.display = 'block';
+      document.getElementById('metaMode').textContent = item.mode;
+      document.getElementById('metaDate').textContent = new Date(item.createdAt).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
+      document.getElementById('promptText').textContent = item.prompt;
+
+      const frame = document.getElementById('mediaFrame');
+      if (item.mode === 'reel') frame.classList.add('reel');
+      frame.innerHTML = item.mode === 'image'
+        ? `<img src="${item.url}" alt="">`
+        : `<video src="${item.url}" controls autoplay loop muted playsinline></video>`;
+    } catch (err) {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('errorState').style.display = 'block';
+      document.getElementById('errorText').textContent = err.message;
+    }
+  })();
+</script>
+
+</body>
+</html>

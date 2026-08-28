@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Resolve — prompt to image &amp; reel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared.css">
+<style>
+  :root{
+    --bg: #14121a;
+    --bg-alt: #1b1824;
+    --card: #211e2b;
+    --card-border: #322d3f;
+    --text: #ede9e3;
+    --muted: #8b879a;
+    --amber: #f2a93b;
+    --cyan: #5fe1c9;
+    --violet: #b98ce0;
+    --radius: 14px;
+  }
+  *{ box-sizing:border-box; }
+  html{ scroll-behavior:smooth; }
+  body{
+    margin:0;
+    background: radial-gradient(1200px 600px at 20% -10%, #221d2e 0%, var(--bg) 55%), var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a{ color:inherit; }
+
+  .wrap{ max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 28px 0;
+  }
+  .logo{
+    font-family:'Fraunces', serif; font-weight:600; font-size:22px;
+    letter-spacing: -0.02em;
+    display:flex; align-items:center; gap:10px;
+  }
+  .logo .dot{
+    width:9px; height:9px; border-radius:2px;
+    background: linear-gradient(135deg, var(--amber), var(--cyan));
+    transform: rotate(45deg);
+  }
+  nav a{
+    color: var(--muted); text-decoration:none; font-size:14px; margin-left:28px;
+    transition: color .15s ease;
+  }
+  nav a:hover{ color: var(--text); }
+
+  .hero-label{
+    font-family:'JetBrains Mono', monospace; font-size:12px; letter-spacing:.14em;
+    text-transform:uppercase; color: var(--cyan); margin: 40px 0 14px;
+  }
+  h1{
+    font-family:'Fraunces', serif; font-weight:500; font-size: clamp(34px, 5vw, 56px);
+    line-height: 1.05; letter-spacing: -0.01em; margin: 0 0 16px; max-width: 720px;
+  }
+  h1 em{ font-style: italic; color: var(--amber); }
+  .sub{
+    color: var(--muted); font-size:17px; line-height:1.6; max-width: 560px; margin-bottom: 40px;
+  }
+
+  /* console — a single clean input bar, ChatGPT-style. Mode and attach
+     live as small controls inside the bar itself; nothing else. */
+  .console-wrap{
+    position:relative;
+    margin-bottom: 40px;
+    max-width: 720px;
+  }
+  .console{
+    position:relative;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 26px;
+    padding: 14px 16px 12px 20px;
+    transition: border-color .2s ease, box-shadow .2s ease;
+  }
+  .console:focus-within{
+    border-color: var(--card-border);
+    box-shadow: 0 0 0 3px rgba(95,225,201,.12);
+  }
+
+  textarea{
+    width:100%; background:transparent; border:none; outline:none; resize:none;
+    color: var(--text); font-family:'Inter', sans-serif; font-size:15.5px;
+    line-height:1.5; min-height: 26px; max-height:200px; padding: 4px 0 10px;
+  }
+  textarea::placeholder{ color: #57536a; }
+
+  .console-toolbar{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+  }
+  .console-left{ display:flex; align-items:center; gap:8px; }
+
+  .mode-toggle{
+    display:flex; background: var(--bg-alt); border-radius: 999px; padding:3px;
+    border: 1px solid var(--card-border); gap:2px;
+  }
+  .mode-toggle button{
+    border:none; background:transparent; color: var(--muted);
+    font-family:'Inter'; font-size:12.5px; font-weight:600; padding: 6px 13px;
+    border-radius: 999px; cursor:pointer; transition: all .15s ease;
+  }
+  .mode-toggle button:hover{ color: var(--text); }
+  .mode-toggle button.active[data-mode="image"]{ background: var(--amber); color: #1a1508; }
+  .mode-toggle button.active[data-mode="reel"]{ background: var(--cyan); color: #062420; }
+  .mode-toggle button.active[data-mode="video"]{ background: var(--violet); color: #221530; }
+
+  .attach-btn{
+    display:flex; align-items:center; justify-content:center;
+    width:34px; height:34px; border-radius:50%;
+    background: transparent; border: 1px solid var(--card-border);
+    color: var(--muted); cursor:pointer; transition: all .15s ease; flex-shrink:0;
+  }
+  .attach-btn:hover{ color: var(--text); border-color: #4a4560; }
+  .attach-btn svg{ width:15px; height:15px; }
+
+  .attach-preview{
+    display:flex; align-items:center; gap:8px;
+    background: var(--bg-alt); border:1px solid var(--card-border);
+    border-radius:8px; padding:4px 8px 4px 4px; margin-bottom:10px;
+  }
+  .attach-preview img{ width:28px; height:28px; object-fit:cover; border-radius:5px; display:block; }
+  .attach-preview button{
+    background:transparent; border:none; color: var(--muted); font-size:16px;
+    line-height:1; cursor:pointer; padding:2px 4px;
+  }
+  .attach-preview button:hover{ color: var(--text); }
+
+  .go-btn{
+    display:flex; align-items:center; justify-content:center;
+    width:36px; height:36px; border-radius:50%; flex-shrink:0;
+    border:none; cursor:pointer;
+    background: var(--amber); color:#1a1508;
+    transition: transform .15s ease, opacity .15s ease;
+  }
+  .go-btn svg{ width:17px; height:17px; }
+  .go-btn:hover{ transform: scale(1.06); }
+  .go-btn:active{ transform: scale(0.96); }
+  .go-btn[data-mode="reel"]{ background: var(--cyan); }
+  .go-btn[data-mode="video"]{ background: var(--violet); }
+  .go-btn:disabled{ opacity:.4; cursor: progress; transform:none; }
+  .go-icon-spinner{ display:none; animation: spin .8s linear infinite; }
+  .go-btn.loading .go-icon-arrow{ display:none; }
+  .go-btn.loading .go-icon-spinner{ display:block; }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+
+  .hint{
+    font-family:'JetBrains Mono', monospace; font-size:11.5px; color:#57536a;
+    margin-top:10px;
+  }
+
+  /* voice: mic + settings + status */
+  #micBtn.listening{
+    color: #1a1508; background: var(--amber); border-color: var(--amber);
+    animation: micPulse 1.4s ease-in-out infinite;
+  }
+  @keyframes micPulse{
+    0%,100%{ box-shadow: 0 0 0 0 rgba(242,169,59,.5); }
+    50%{ box-shadow: 0 0 0 8px rgba(242,169,59,0); }
+  }
+
+  .voice-settings-wrap{ position:relative; }
+  .voice-settings-panel{
+    position:absolute; bottom:44px; left:0; width:280px;
+    background: var(--card); border:1px solid var(--card-border); border-radius:10px;
+    padding:14px; z-index:10;
+    box-shadow: 0 12px 30px rgba(0,0,0,.35);
+    max-height: 70vh; overflow-y:auto;
+  }
+  #voiceRecordBtn.recording{
+    background: var(--amber); color:#1a1508; border-color: var(--amber);
+    animation: micPulse 1.4s ease-in-out infinite;
+  }
+  .voice-settings-panel label{
+    display:block; font-family:'JetBrains Mono', monospace; font-size:11px;
+    color: var(--muted); text-transform:uppercase; letter-spacing:.06em; margin: 10px 0 5px;
+  }
+  .voice-settings-panel label:first-child{ margin-top:0; }
+  .voice-settings-panel select{
+    width:100%; background: var(--bg-alt); border:1px solid var(--card-border);
+    border-radius:7px; padding:7px 8px; color: var(--text); font-family:'Inter'; font-size:12.5px;
+  }
+  .voice-status{
+    font-family:'JetBrains Mono', monospace; font-size:11.5px; color: var(--cyan);
+    margin-top:8px; display:flex; align-items:center; gap:6px;
+  }
+  .voice-status .dot{
+    width:6px; height:6px; border-radius:50%; background: var(--amber);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+
+  .stage{
+    display:none;
+    margin-top: 16px;
+    aspect-ratio: 16/9;
+    border-radius: 14px;
+    overflow:hidden;
+    border: 1px solid var(--card-border);
+    background: var(--bg-alt);
+    position:relative;
+    max-width: 720px;
+  }
+  .stage.active{ display:block; }
+  .stage.vertical{ aspect-ratio: 9/16; max-width: 260px; }
+  .stage canvas{ width:100%; height:100%; display:block; }
+  .stage .status{
+    position:absolute; bottom:12px; left:14px;
+    font-family:'JetBrains Mono', monospace; font-size:11.5px; color: var(--text);
+    background: rgba(20,18,26,.55); padding: 4px 10px; border-radius:6px;
+    backdrop-filter: blur(4px);
+  }
+
+  section.gallery{ padding-bottom: 90px; }
+  .section-head{
+    display:flex; align-items:baseline; justify-content:space-between; margin-bottom: 20px;
+  }
+  .section-head h2{
+    font-family:'Fraunces', serif; font-weight:500; font-size: 22px; margin:0;
+  }
+  .section-head span{ font-family:'JetBrains Mono', monospace; font-size:12px; color: var(--muted); }
+
+  .grid{
+    display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px;
+  }
+  .tile{
+    background: var(--card); border:1px solid var(--card-border); border-radius: 12px;
+    overflow:hidden;
+  }
+  .tile .thumb{
+    aspect-ratio: 1/1; background: linear-gradient(135deg, #2a2438, #1c1826);
+    display:flex; align-items:center; justify-content:center;
+    color:#4a465b; font-size:11px; font-family:'JetBrains Mono', monospace;
+  }
+  .tile .thumb.reel{ aspect-ratio: 9/16; }
+  .tile .thumb.video{ aspect-ratio: 16/9; }
+  .tile .meta{ padding: 10px 12px; }
+  .tile .meta .prompt-text{
+    font-size:12.5px; color: var(--text); line-height:1.4;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .tile .meta .tag{
+    font-family:'JetBrains Mono', monospace; font-size:10px; color: var(--muted); margin-top:6px;
+    text-transform:uppercase; letter-spacing:.08em;
+  }
+  .share-row{
+    display:flex; align-items:center; gap:6px; margin-top:10px; flex-wrap:wrap;
+  }
+  .share-btn{
+    display:flex; align-items:center; justify-content:center;
+    width:26px; height:26px; border-radius:7px;
+    background: var(--bg-alt); border:1px solid var(--card-border);
+    color: var(--muted); cursor:pointer; transition: all .15s ease;
+    text-decoration:none;
+  }
+  .share-btn:hover{ color: var(--text); border-color:#4a4560; transform: translateY(-1px); }
+  .share-btn svg{ width:13px; height:13px; }
+  .share-btn.native{ color: var(--amber); border-color: rgba(242,169,59,.3); }
+  .share-note{
+    font-family:'JetBrains Mono', monospace; font-size:10px; color:#57536a;
+    margin-top:6px; line-height:1.4;
+  }
+  .empty{
+    color: var(--muted); font-size:14px; padding: 30px 0; text-align:center;
+    font-family:'JetBrains Mono', monospace; font-size:12.5px;
+  }
+
+  footer{
+    border-top: 1px solid var(--card-border); padding: 26px 0 50px;
+    color: #57536a; font-size:12.5px; font-family:'JetBrains Mono', monospace;
+  }
+
+  @media (max-width: 640px){
+    .prompt-row{ flex-direction:column; }
+    .go-btn{ width:100%; height:48px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+
+  /* ===== hero ===== */
+  .hero{
+    position:relative;
+    min-height: 100svh;
+    display:flex; flex-direction:column;
+    overflow:hidden;
+    background: radial-gradient(1400px 800px at 50% -10%, #241f31 0%, var(--bg) 60%), var(--bg);
+  }
+  #heroCanvas{
+    position:absolute; inset:0; width:100%; height:100%;
+    opacity: .85;
+  }
+  .hero header{ position:relative; z-index:50; }
+  .hero-inner{
+    position:relative; z-index:2;
+    flex:1;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center;
+    padding: 20px 24px 40px;
+  }
+  .hero-eyebrow{
+    font-family:'JetBrains Mono', monospace; font-size:12px; letter-spacing:.16em;
+    text-transform:uppercase; color: var(--cyan); margin-bottom:20px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .hero-eyebrow .pulse{
+    width:6px; height:6px; border-radius:50%; background: var(--amber);
+    box-shadow: 0 0 10px 2px rgba(242,169,59,.7);
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse{ 0%,100%{ opacity:1; transform:scale(1); } 50%{ opacity:.4; transform:scale(1.4); } }
+
+  .hero h1{
+    font-family:'Fraunces', serif; font-weight:500;
+    font-size: clamp(40px, 7vw, 84px);
+    line-height: 1.03; letter-spacing:-0.015em;
+    max-width: 900px; margin: 0 0 22px;
+  }
+  .hero h1 .grad{
+    font-style:italic;
+    background: linear-gradient(90deg, var(--amber), var(--cyan) 55%, var(--violet));
+    background-size: 200% auto;
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    animation: sheen 6s ease-in-out infinite;
+  }
+  @keyframes sheen{ 0%,100%{ background-position: 0% center; } 50%{ background-position: 100% center; } }
+
+  .hero .sub{
+    max-width: 560px; margin: 0 0 34px; color: var(--muted);
+    font-size: 17px; line-height:1.6;
+  }
+  .hero-cta{
+    display:inline-flex; align-items:center; gap:10px;
+    background: var(--text); color: #17141f;
+    font-family:'Inter'; font-weight:600; font-size:15px;
+    padding: 15px 30px; border-radius: 999px; border:none; cursor:pointer;
+    text-decoration:none;
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .hero-cta:hover{ transform: translateY(-2px); box-shadow: 0 12px 30px rgba(237,233,227,.15); }
+  .hero-cta svg{ width:16px; height:16px; }
+
+  .showcase{
+    position:relative; z-index:2;
+    padding: 46px 0 44px;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  }
+  .showcase-track{
+    display:flex; gap:16px; width:max-content;
+    animation: marquee 38s linear infinite;
+  }
+  .showcase:hover .showcase-track{ animation-play-state: paused; }
+  @keyframes marquee{ from{ transform: translateX(0); } to{ transform: translateX(-50%); } }
+  .showcase-card{
+    width: 200px; flex-shrink:0;
+    border-radius: 12px; overflow:hidden;
+    border:1px solid var(--card-border);
+    background: var(--card);
+  }
+  .showcase-card .sc-thumb{
+    aspect-ratio: 4/5; position:relative;
+  }
+  .showcase-card .sc-cap{
+    padding: 10px 12px; font-size:11.5px; color: var(--muted); line-height:1.4;
+    font-family:'JetBrains Mono', monospace;
+  }
+  .scroll-cue{
+    position:relative; z-index:2;
+    text-align:center; padding-bottom: 26px;
+    font-family:'JetBrains Mono', monospace; font-size:11px; color:#57536a;
+    letter-spacing:.1em; text-transform:uppercase;
+  }
+  .scroll-cue svg{ display:block; margin: 6px auto 0; width:14px; height:14px; animation: bob 1.8s ease-in-out infinite; }
+  @keyframes bob{ 0%,100%{ transform: translateY(0); } 50%{ transform: translateY(5px); } }
+
+  @media (max-width: 640px){
+    .showcase-card{ width: 150px; }
+  }
+</style>
+</head>
+<body>
+
+<section class="hero">
+  <canvas id="heroCanvas" aria-hidden="true"></canvas>
+
+  <div class="wrap">
+    <header>
+      <div class="logo"><span class="dot"></span>Resolve</div>
+      <nav>
+        <a href="#gallery">Gallery</a>
+        <a href="/pricing.html">Pricing</a>
+        <a href="#" id="apiStatusLink">API status</a>
+        <span id="navAuth" style="margin-left:6px;"></span>
+      </nav>
+    </header>
+  </div>
+
+  <div class="hero-inner">
+    <div class="hero-eyebrow"><span class="pulse"></span>type it. watch it resolve.</div>
+    <h1>Your imagination, <span class="grad">rendered.</span></h1>
+    <p class="sub">A blank prompt box and a few seconds is all it takes — images, reels, and video, pulled out of noise and into focus, exactly as you describe them.</p>
+    <a href="#create" class="hero-cta" id="heroCta">
+      Start creating
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+    </a>
+  </div>
+
+  <div class="showcase" aria-hidden="true">
+    <div class="showcase-track" id="showcaseTrack"></div>
+  </div>
+
+  <div class="scroll-cue">
+    scroll to the console
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+  </div>
+</section>
+
+<div class="wrap" id="create">
+  <div class="hero-label">// prompt console</div>
+  <h1 style="font-size: clamp(28px, 4vw, 40px); margin-bottom:10px;">Describe it. <em>Watch it resolve.</em></h1>
+  <p class="sub">Type a prompt, pick an image or a short vertical reel, and generate. Every render starts as noise and settles into the frame — the same way the underlying model actually builds it.</p>
+
+  <div class="console-wrap">
+    <div class="console">
+      <textarea id="promptInput" placeholder="Describe an image, reel, or video…" rows="1"></textarea>
+
+      <div class="attach-preview" id="attachPreview" style="display:none;">
+        <img id="attachThumb" alt="reference preview">
+        <button type="button" id="attachRemove" aria-label="Remove reference image">&times;</button>
+      </div>
+
+      <div class="console-toolbar">
+        <div class="console-left">
+          <div class="mode-toggle">
+            <button data-mode="image" class="active">Image</button>
+            <button data-mode="reel">Reel</button>
+            <button data-mode="video">Video</button>
+          </div>
+          <button type="button" class="attach-btn" id="attachBtn" aria-label="Attach a reference image" title="Attach a reference image">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </button>
+          <input type="file" id="attachInput" accept="image/*" hidden>
+
+          <button type="button" class="attach-btn" id="micBtn" aria-label="Speak your prompt" title="Speak your prompt" style="display:none;">
+            <svg class="mic-icon-idle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            <svg class="mic-icon-listening" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+          </button>
+
+          <div class="voice-settings-wrap">
+            <button type="button" class="attach-btn" id="voiceSettingsBtn" aria-label="Voice settings" title="Voice settings" style="display:none;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+            </button>
+            <div class="voice-settings-panel" id="voiceSettingsPanel" style="display:none;">
+              <label for="voiceLangSelect">Speech language</label>
+              <select id="voiceLangSelect"></select>
+              <label for="voiceSelect">Browser voice (fallback)</label>
+              <select id="voiceSelect"></select>
+              <label style="display:flex; align-items:center; gap:8px; margin-top:12px; cursor:pointer;">
+                <input type="checkbox" id="voiceMuteToggle" style="width:auto;">
+                <span style="text-transform:none; letter-spacing:0; font-size:12.5px; color:var(--text);">Mute spoken announcements</span>
+              </label>
+
+              <div style="border-top:1px solid var(--card-border); margin-top:14px; padding-top:12px;">
+                <label style="margin-top:0;">Custom neural voice</label>
+                <p style="font-size:11.5px; color:var(--muted); margin:0 0 10px; line-height:1.5;">
+                  Record or upload 6+ seconds of clear speech and announcements will use a real cloned voice instead of the robotic browser one. Needs the site's Replicate connection to be set up (server/.env → TTS_MODEL).
+                </p>
+                <div id="voiceSamplePreview" style="display:none; margin-bottom:10px;">
+                  <audio id="voiceSampleAudio" controls style="width:100%; height:32px;"></audio>
+                </div>
+                <div style="display:flex; gap:8px;">
+                  <button type="button" class="attach-btn" id="voiceRecordBtn" style="flex:1; width:auto; height:32px; border-radius:7px; font-size:11.5px; gap:6px;" title="Record a voice sample">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><circle cx="12" cy="12" r="6"/></svg>
+                    <span id="voiceRecordLabel">record</span>
+                  </button>
+                  <button type="button" class="attach-btn" id="voiceUploadBtn" style="flex:1; width:auto; height:32px; border-radius:7px; font-size:11.5px;" title="Upload a voice sample">upload</button>
+                  <input type="file" id="voiceSampleFileInput" accept="audio/*" hidden>
+                  <button type="button" class="attach-btn" id="voiceSampleClear" style="width:32px; height:32px; border-radius:7px; display:none;" title="Remove voice sample">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button class="go-btn" id="goBtn" data-mode="image" aria-label="Generate" title="Generate">
+          <svg class="go-icon-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+          <svg class="go-icon-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-9-9"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="hint" id="hintText">mode: image · ~10–20s per render once connected to a model</div>
+    <div class="voice-status" id="voiceStatus" style="display:none;"></div>
+
+    <div class="stage" id="stage">
+      <canvas id="resolveCanvas"></canvas>
+      <div class="status" id="stageStatus">resolving…</div>
+    </div>
+  </div>
+
+  <section class="gallery" id="gallery">
+    <div class="section-head">
+      <h2>Recent renders</h2>
+      <span id="galleryCount">0 generated this session</span>
+    </div>
+    <div class="grid" id="galleryGrid"></div>
+    <div class="empty" id="emptyState">nothing generated yet — your renders will collect here</div>
+  </section>
+
+  <footer>
+    Resolve — starter build. Connect a generation provider in server/ to go live. See README.md.
+  </footer>
+</div>
+
+<script>
+  // ===== hero: particle field that resolves into simple silhouettes =====
+  (function initHero(){
+    const canvas = document.getElementById('heroCanvas');
+    const heroSection = document.querySelector('.hero');
+    const ctx = canvas.getContext('2d');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resize(){
+      W = heroSection.clientWidth; H = heroSection.clientHeight;
+      canvas.width = W * DPR; canvas.height = H * DPR;
+      canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      buildShapes();
+    }
+
+    const COUNT = 130;
+    let particles = [];
+    let shapes = [];
+    let mouse = { x: -9999, y: -9999 };
+
+    // Sample points along simple parametric curves, normalized 0..1, then
+    // scaled to the hero's dimensions on resize. Each shape is deliberately
+    // simple (a star, a ring/mandala, a soft wave) — abstract enough not to
+    // overpromise a specific output, but enough structure to read as
+    // "resolving into something" rather than random noise.
+    function buildShapes(){
+      const star = [];
+      for(let i=0;i<COUNT;i++){
+        const a = (i/COUNT) * Math.PI * 2;
+        const spikes = 6;
+        const r = 0.5 + 0.22 * Math.cos(a * spikes);
+        star.push([0.5 + r*0.4*Math.cos(a), 0.5 + r*0.4*Math.sin(a)]);
+      }
+      const rings = [];
+      for(let i=0;i<COUNT;i++){
+        const ring = i % 3;
+        const a = (i / (COUNT/3)) * Math.PI * 2;
+        const r = 0.16 + ring*0.13;
+        rings.push([0.5 + r*Math.cos(a), 0.5 + r*Math.sin(a)]);
+      }
+      const wave = [];
+      for(let i=0;i<COUNT;i++){
+        const x = i/COUNT;
+        const y = 0.5 + 0.18*Math.sin(x*Math.PI*2.4) + 0.06*Math.sin(x*Math.PI*7);
+        wave.push([x, y]);
+      }
+      shapes = [star, rings, wave].map(pts => pts.map(([nx,ny]) => [nx*W, ny*H*0.7 + H*0.15]));
+    }
+
+    function initParticles(){
+      particles = [];
+      for(let i=0;i<COUNT;i++){
+        particles.push({
+          x: Math.random()*W, y: Math.random()*H,
+          hue: [38, 168, 275][i % 3], // amber, cyan, violet hues
+          size: 1.4 + Math.random()*1.8,
+        });
+      }
+    }
+
+    // Cycle: scatter -> shape A -> scatter -> shape B -> scatter -> shape C -> repeat
+    const HOLD = 2400, TRANS = 1800, SCATTER = 1600;
+    const segment = SCATTER + TRANS + HOLD;
+    const cycleLen = segment * 3;
+    let scatterTargets = [];
+
+    function easeInOutCubic(t){ return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2; }
+
+    function frame(now){
+      if(!W){ requestAnimationFrame(frame); return; }
+      ctx.clearRect(0, 0, W, H);
+      const t = now % cycleLen;
+      const segIdx = Math.floor(t / segment);
+      const segT = t % segment;
+      const shape = shapes[segIdx % shapes.length];
+
+      for(let i=0;i<particles.length;i++){
+        const p = particles[i];
+        let tx, ty;
+        if(segT < SCATTER){
+          if(!scatterTargets[i] || segT < 16) scatterTargets[i] = [Math.random()*W, Math.random()*H];
+          tx = scatterTargets[i][0]; ty = scatterTargets[i][1];
+        } else if(segT < SCATTER + TRANS){
+          const prog = easeInOutCubic((segT - SCATTER) / TRANS);
+          const from = scatterTargets[i] || [p.x, p.y];
+          const to = shape[i];
+          tx = from[0] + (to[0]-from[0])*prog;
+          ty = from[1] + (to[1]-from[1])*prog;
+        } else {
+          tx = shape[i][0]; ty = shape[i][1];
+        }
+
+        // gentle mouse repel
+        const dx = p.x - mouse.x, dy = p.y - mouse.y;
+        const dist = Math.hypot(dx, dy);
+        let mx = 0, my = 0;
+        if(dist < 120){
+          const f = (120 - dist) / 120;
+          mx = (dx/dist) * f * 24 || 0;
+          my = (dy/dist) * f * 24 || 0;
+        }
+
+        p.x += (tx + mx - p.x) * 0.06;
+        p.y += (ty + my - p.y) * 0.06;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+        ctx.fillStyle = `hsla(${p.hue}, 70%, 68%, 0.85)`;
+        ctx.shadowColor = `hsla(${p.hue}, 90%, 60%, 0.9)`;
+        ctx.shadowBlur = 6;
+        ctx.fill();
+      }
+      requestAnimationFrame(frame);
+    }
+
+    heroSection.addEventListener('mousemove', (e) => {
+      const rect = heroSection.getBoundingClientRect();
+      mouse.x = e.clientX - rect.left; mouse.y = e.clientY - rect.top;
+    });
+    heroSection.addEventListener('mouseleave', () => { mouse.x = -9999; mouse.y = -9999; });
+
+    window.addEventListener('resize', resize);
+    resize();
+    initParticles();
+
+    if(reduced){
+      // Draw one static, settled shape instead of animating.
+      const shape = shapes[0];
+      particles.forEach((p, i) => { p.x = shape[i][0]; p.y = shape[i][1]; });
+      ctx.clearRect(0,0,W,H);
+      particles.forEach(p => {
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+        ctx.fillStyle = `hsla(${p.hue}, 70%, 68%, 0.85)`; ctx.fill();
+      });
+    } else {
+      requestAnimationFrame(frame);
+    }
+  })();
+
+  // ===== hero: showcase marquee =====
+  (function initShowcase(){
+    const items = [
+      { prompt: 'a lighthouse at dawn, storm breaking over the sea', hue: 38 },
+      { prompt: 'neon night market in the rain, reflections on wet pavement', hue: 168 },
+      { prompt: 'macro shot of dew on a spider web at sunrise', hue: 275 },
+      { prompt: 'a mountain village under aurora, long exposure', hue: 198 },
+      { prompt: 'vintage film photo of a desert highway at dusk', hue: 20 },
+      { prompt: 'underwater coral reef, shafts of sunlight', hue: 190 },
+      { prompt: 'a cozy cabin window, snow falling outside', hue: 260 },
+      { prompt: 'brutalist architecture, harsh midday shadows', hue: 300 },
+    ];
+    const track = document.getElementById('showcaseTrack');
+    const html = items.map(it => `
+      <div class="showcase-card">
+        <div class="sc-thumb" style="background:linear-gradient(150deg, hsl(${it.hue} 55% 22%), hsl(${it.hue+40} 45% 12%));"></div>
+        <div class="sc-cap">${it.prompt}</div>
+      </div>`).join('');
+    track.innerHTML = html + html; // duplicate for seamless marquee loop
+  })();
+
+  const modeButtons = document.querySelectorAll('.mode-toggle button');
+  const goBtn = document.getElementById('goBtn');
+  const hintText = document.getElementById('hintText');
+  const promptInput = document.getElementById('promptInput');
+  promptInput.addEventListener('input', () => {
+    promptInput.style.height = 'auto';
+    promptInput.style.height = Math.min(promptInput.scrollHeight, 200) + 'px';
+  });
+  const stage = document.getElementById('stage');
+  const stageStatus = document.getElementById('stageStatus');
+  const canvas = document.getElementById('resolveCanvas');
+  const ctx = canvas.getContext('2d');
+  const galleryGrid = document.getElementById('galleryGrid');
+  const galleryCount = document.getElementById('galleryCount');
+  const emptyState = document.getElementById('emptyState');
+  const attachBtn = document.getElementById('attachBtn');
+  const attachInput = document.getElementById('attachInput');
+  const attachPreview = document.getElementById('attachPreview');
+  const attachThumb = document.getElementById('attachThumb');
+  const attachRemove = document.getElementById('attachRemove');
+
+  let mode = 'image';
+  let count = 0;
+  let referenceFile = null;
+  let referenceDataUrl = null;
+
+  attachBtn.addEventListener('click', () => attachInput.click());
+
+  attachInput.addEventListener('change', () => {
+    const file = attachInput.files[0];
+    if(!file) return;
+    referenceFile = file;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      referenceDataUrl = e.target.result;
+      attachThumb.src = referenceDataUrl;
+      attachPreview.style.display = 'flex';
+    };
+    reader.readAsDataURL(file);
+  });
+
+  attachRemove.addEventListener('click', () => {
+    referenceFile = null;
+    referenceDataUrl = null;
+    attachInput.value = '';
+    attachPreview.style.display = 'none';
+  });
+
+  modeButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      modeButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+      goBtn.dataset.mode = mode;
+      if(mode === 'image'){
+        hintText.textContent = 'mode: image · ~10–20s per render once connected to a model';
+      } else if(mode === 'reel'){
+        hintText.textContent = 'mode: reel · vertical 9:16 · ~60–120s per render once connected to a model';
+      } else {
+        hintText.textContent = 'mode: video · widescreen 16:9, longer-form · ~2–5min per render once connected to a model';
+      }
+    });
+  });
+
+  function resizeCanvas(){
+    const rect = stage.getBoundingClientRect();
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+  }
+
+  function runResolveAnimation(onFrame, isStopped){
+    const cols = 24, rows = 14;
+    const cw = canvas.width / cols, ch = canvas.height / rows;
+    const cells = [];
+    for(let y=0;y<rows;y++) for(let x=0;x<cols;x++) cells.push({x,y, settleAt: Math.random()});
+    const hueBase = Math.random()*360;
+
+    // Loops a cycle of noise settling into color, then re-scrambling, for as
+    // long as isStopped() returns false — used while waiting on a real
+    // (variable-length) API response instead of a fixed-length demo.
+    const cycleMs = 2600;
+    const start = performance.now();
+
+    function frame(now){
+      if(isStopped()) return;
+      const elapsed = (now - start) % cycleMs;
+      const progress = elapsed / cycleMs;
+      ctx.clearRect(0,0,canvas.width, canvas.height);
+      for(const c of cells){
+        const settled = progress > c.settleAt * 0.85;
+        let color;
+        if(!settled){
+          const g = 20 + Math.random()*40;
+          color = `rgb(${g+20},${g+15},${g+30})`;
+        } else {
+          const hue = (hueBase + c.x*4 + c.y*6) % 360;
+          const light = 28 + (c.x/cols)*30;
+          color = `hsl(${hue}, 45%, ${light}%)`;
+        }
+        ctx.fillStyle = color;
+        ctx.fillRect(c.x*cw, c.y*ch, cw+1, ch+1);
+      }
+      stageStatus.textContent = 'resolving…';
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function addToGallery(promptText, m, refDataUrl, resultUrl){
+    count++;
+    galleryCount.textContent = `${count} generated this session`;
+    emptyState.style.display = 'none';
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    const thumbClass = m === 'reel' ? ' reel' : m === 'video' ? ' video' : '';
+    const refBadge = refDataUrl
+      ? `<img src="${refDataUrl}" alt="" style="width:22px;height:22px;object-fit:cover;border-radius:4px;position:absolute;top:8px;right:8px;border:1px solid rgba(255,255,255,.2);z-index:2;">`
+      : '';
+    let mediaEl;
+    if (resultUrl && m === 'image') {
+      mediaEl = `<img src="${resultUrl}" alt="" style="width:100%;height:100%;object-fit:cover;">`;
+    } else if (resultUrl) {
+      mediaEl = `<video src="${resultUrl}" muted loop autoplay playsinline style="width:100%;height:100%;object-fit:cover;"></video>`;
+    } else {
+      mediaEl = `preview · ${m}`;
+    }
+    tile.innerHTML = `
+      <div class="thumb${thumbClass}" style="position:relative;">${mediaEl}${refBadge}</div>
+      <div class="meta">
+        <div class="prompt-text">${promptText.replace(/</g,'&lt;')}</div>
+        <div class="tag">${m}${refDataUrl ? ' · reference used' : ''}</div>
+        ${resultUrl ? buildShareRow(resultUrl, promptText, m) : ''}
+      </div>`;
+    galleryGrid.prepend(tile);
+    if (resultUrl) wireShareRow(tile, resultUrl, promptText, m);
+  }
+
+  // Share support varies a lot by platform: Facebook, X, LinkedIn, and
+  // WhatsApp all accept a plain "share this URL" link and can be opened
+  // directly. Instagram and YouTube don't offer that for third-party sites —
+  // there's no URL that opens "post this image/video" on their end. For
+  // those, and as the best option everywhere it's supported, we use the
+  // browser's native share sheet (navigator.share), which on a phone lets
+  // someone pick Instagram/YouTube/any installed app directly. Where native
+  // share isn't available, those two fall back to "download it, then post it
+  // yourself" — there's no reliable substitute, so we say so rather than
+  // pretending a link exists.
+  function buildShareRow(url, prompt, m){
+    const showYoutube = m !== 'image';
+    return `
+      <div class="share-row">
+        <button type="button" class="share-btn native" data-action="native" title="Share (uses your device's share menu)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>
+        </button>
+        <a class="share-btn" data-action="facebook" title="Share to Facebook" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 12a10 10 0 1 0-11.6 9.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.4h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.4v7A10 10 0 0 0 22 12z"/></svg>
+        </a>
+        <a class="share-btn" data-action="twitter" title="Share to X" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 2H22l-7.6 8.7L23.3 22H16.7l-5.2-6.8L5.5 22H2.4l8.1-9.3L1.7 2h6.8l4.7 6.2L18.9 2zm-1.2 18h1.7L7.3 4H5.5l12.2 16z"/></svg>
+        </a>
+        <a class="share-btn" data-action="linkedin" title="Share to LinkedIn" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9h4v12H3V9zm7 0h3.8v1.7h.1c.5-1 1.9-2 3.8-2 4.1 0 4.8 2.7 4.8 6.2V21h-4v-5.4c0-1.3 0-3-1.8-3s-2.1 1.4-2.1 2.9V21h-4V9z"/></svg>
+        </a>
+        <a class="share-btn" data-action="whatsapp" title="Share to WhatsApp" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15L2 22l5.2-1.4A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20zm4.4-5.9c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1s-.6.8-.7.9-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.2-.4.2-.4.6-1.2.1-.1 0-.3 0-.4l-.7-1.6c-.2-.4-.4-.4-.5-.4h-.5c-.1 0-.4 0-.6.3a2.7 2.7 0 0 0-.9 2c0 1.2.9 2.3 1 2.5.1.1 1.8 2.8 4.4 3.8.6.3 1.1.4 1.4.6.6.2 1.1.1 1.6.1.5-.1 1.4-.6 1.6-1.1.2-.5.2-1 .1-1.1s-.2-.2-.4-.3z"/></svg>
+        </a>
+        <button type="button" class="share-btn" data-action="instagram" title="Share to Instagram">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg>
+        </button>
+        ${showYoutube ? `
+        <button type="button" class="share-btn" data-action="youtube" title="Share to YouTube">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M23 12s0-3.4-.4-5a3 3 0 0 0-2.1-2.1C18.9 4.5 12 4.5 12 4.5s-6.9 0-8.5.4A3 3 0 0 0 1.4 7 31 31 0 0 0 1 12a31 31 0 0 0 .4 5A3 3 0 0 0 3.5 19c1.6.4 8.5.4 8.5.4s6.9 0 8.5-.4a3 3 0 0 0 2.1-2.1c.4-1.6.4-5 .4-5zM9.8 15.5v-7l6 3.5-6 3.5z"/></svg>
+        </button>` : ''}
+      </div>
+      <div class="share-note" data-note style="display:none;"></div>`;
+  }
+
+  function wireShareRow(tile, url, prompt, m){
+    const noteEl = tile.querySelector('[data-note]');
+    const showNote = (text) => { noteEl.textContent = text; noteEl.style.display = 'block'; };
+    const text = encodeURIComponent(prompt.slice(0, 200));
+    const encodedUrl = encodeURIComponent(url);
+
+    async function downloadForManualShare(platform){
+      try {
+        const res = await fetch(url);
+        const blob = await res.blob();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `resolve-${m}.${m === 'image' ? 'png' : 'mp4'}`;
+        a.click();
+        showNote(`Downloaded — open ${platform} and post it from there. ${platform} doesn't accept direct links from other sites.`);
+      } catch {
+        showNote(`Couldn't fetch the file to download. Open ${platform} and upload it manually from the file itself.`);
+      }
+    }
+
+    tile.querySelectorAll('.share-btn').forEach(btn => {
+      const action = btn.dataset.action;
+      if (action === 'facebook') btn.href = `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`;
+      if (action === 'twitter') btn.href = `https://twitter.com/intent/tweet?url=${encodedUrl}&text=${text}`;
+      if (action === 'linkedin') btn.href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`;
+      if (action === 'whatsapp') btn.href = `https://wa.me/?text=${text}%20${encodedUrl}`;
+
+      if (action === 'native') {
+        btn.addEventListener('click', async () => {
+          if (navigator.share) {
+            try {
+              await navigator.share({ title: 'Resolve', text: prompt, url });
+            } catch {} // user cancelled — fine
+          } else {
+            showNote('Your browser doesn\u2019t support the native share menu — use one of the platform icons instead, or Instagram/YouTube via download.');
+          }
+        });
+      }
+      if (action === 'instagram') {
+        btn.addEventListener('click', () => downloadForManualShare('Instagram'));
+      }
+      if (action === 'youtube') {
+        btn.addEventListener('click', () => downloadForManualShare('YouTube'));
+      }
+    });
+  }
+
+  async function callGenerateAPI(prompt, m, file){
+    const form = new FormData();
+    form.append('prompt', prompt);
+    form.append('mode', m);
+    if (file) form.append('reference', file);
+    const res = await fetch('/api/generate', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Generation failed.');
+    return data.url;
+  }
+
+  // ===== voice: speech-to-text input + spoken announcements =====
+  // Both built on browser-native Web Speech API — no API key, no server
+  // round-trip, works today. Support varies by browser (reliable in Chrome
+  // and Edge; patchy or absent in Firefox and Safari), so every control here
+  // is feature-detected and hidden if the browser can't do it, rather than
+  // shown broken.
+  (function initVoice(){
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const hasSynthesis = 'speechSynthesis' in window;
+    const micBtn = document.getElementById('micBtn');
+    const voiceSettingsBtn = document.getElementById('voiceSettingsBtn');
+    const voiceSettingsPanel = document.getElementById('voiceSettingsPanel');
+    const voiceLangSelect = document.getElementById('voiceLangSelect');
+    const voiceSelect = document.getElementById('voiceSelect');
+    const voiceMuteToggle = document.getElementById('voiceMuteToggle');
+    const voiceStatus = document.getElementById('voiceStatus');
+
+    // A curated list rather than every locale the browser supports — long
+    // enough to be useful, short enough to actually scan. Extend freely.
+    const LANGUAGES = [
+      ['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['en-IN', 'English (India)'],
+      ['hi-IN', 'Hindi'], ['mr-IN', 'Marathi'], ['es-ES', 'Spanish'], ['fr-FR', 'French'],
+      ['de-DE', 'German'], ['pt-BR', 'Portuguese (Brazil)'], ['ja-JP', 'Japanese'],
+      ['zh-CN', 'Chinese (Mandarin)'], ['ar-SA', 'Arabic'],
+    ];
+
+    let selectedLang = localStorage.getItem('resolve-voice-lang') || navigator.language || 'en-US';
+    let selectedVoiceURI = localStorage.getItem('resolve-voice-uri') || '';
+    let muted = localStorage.getItem('resolve-voice-muted') === 'true';
+    voiceMuteToggle.checked = muted;
+    let voiceSampleDataUri = localStorage.getItem('resolve-voice-sample') || null;
+    let ttsConfigured = false;
+    fetch('/api/health').then(r => r.json()).then(d => { ttsConfigured = !!d.ttsConfigured; }).catch(() => {});
+
+    // xtts-v2 uses short codes ("en", "hi"), not locale tags ("en-US"), and
+    // doesn't cover every language in our input picker — notably not
+    // Marathi. Anything not in this map falls back to the browser voice.
+    const XTTS_LANG_MAP = {
+      'en-US': 'en', 'en-GB': 'en', 'en-IN': 'en',
+      'hi-IN': 'hi', 'es-ES': 'es', 'fr-FR': 'fr', 'de-DE': 'de',
+      'pt-BR': 'pt', 'ja-JP': 'ja', 'zh-CN': 'zh-cn', 'ar-SA': 'ar',
+    };
+
+    // ---- speech OUTPUT ----
+    function speakWithBrowser(text){
+      if (!hasSynthesis) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      const voices = window.speechSynthesis.getVoices();
+      const chosen = voices.find(v => v.voiceURI === selectedVoiceURI);
+      if (chosen) utter.voice = chosen;
+      utter.lang = selectedLang;
+      window.speechSynthesis.speak(utter);
+    }
+
+    async function speak(text){
+      if (muted) return;
+      const xttsLang = XTTS_LANG_MAP[selectedLang];
+      // Neural voice only if: the server has a TTS model configured, the
+      // user has recorded/uploaded a reference sample, and the current
+      // language is one xtts-v2 actually supports. Otherwise, straight to
+      // the browser fallback — always works, just more robotic.
+      if (ttsConfigured && voiceSampleDataUri && xttsLang){
+        try {
+          const res = await fetch('/api/speak', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text, language: xttsLang, speaker: voiceSampleDataUri }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Speech generation failed.');
+          const audio = new Audio(data.url);
+          audio.play();
+          return;
+        } catch (err) {
+          console.error('Neural voice failed, falling back to browser voice:', err);
+          // fall through to browser voice below
+        }
+      }
+      speakWithBrowser(text);
+    }
+    window.ResolveVoice = { speak }; // exposed so the generate handler can call it
+
+    if (hasSynthesis){
+      voiceSettingsBtn.style.display = 'flex';
+
+      LANGUAGES.forEach(([code, label]) => {
+        const opt = document.createElement('option');
+        opt.value = code; opt.textContent = label;
+        if (code === selectedLang) opt.selected = true;
+        voiceLangSelect.appendChild(opt);
+      });
+      // If the browser's language isn't in our curated list, add it so the
+      // select still reflects reality instead of silently defaulting.
+      if (![...voiceLangSelect.options].some(o => o.value === selectedLang)){
+        const opt = document.createElement('option');
+        opt.value = selectedLang; opt.textContent = selectedLang; opt.selected = true;
+        voiceLangSelect.appendChild(opt);
+      }
+
+      function populateVoices(){
+        const voices = window.speechSynthesis.getVoices();
+        voiceSelect.innerHTML = '';
+        voices.forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v.voiceURI;
+          opt.textContent = `${v.name} (${v.lang})`;
+          if (v.voiceURI === selectedVoiceURI) opt.selected = true;
+          voiceSelect.appendChild(opt);
+        });
+        // Browsers don't reliably expose gender as data, only via naming
+        // convention in voice.name (varies wildly by OS) — so the picker
+        // shows real voice names rather than guessing at male/female labels
+        // that could easily be wrong.
+        if (!selectedVoiceURI && voices.length) selectedVoiceURI = voices[0].voiceURI;
+      }
+      populateVoices();
+      // Voice list loads asynchronously in most browsers.
+      window.speechSynthesis.addEventListener('voiceschanged', populateVoices);
+
+      voiceLangSelect.addEventListener('change', () => {
+        selectedLang = voiceLangSelect.value;
+        localStorage.setItem('resolve-voice-lang', selectedLang);
+        if (recognition) recognition.lang = selectedLang;
+      });
+      voiceSelect.addEventListener('change', () => {
+        selectedVoiceURI = voiceSelect.value;
+        localStorage.setItem('resolve-voice-uri', selectedVoiceURI);
+      });
+      voiceMuteToggle.addEventListener('change', () => {
+        muted = voiceMuteToggle.checked;
+        localStorage.setItem('resolve-voice-muted', muted);
+      });
+
+      // ---- custom neural voice sample: record or upload ----
+      const voiceSamplePreview = document.getElementById('voiceSamplePreview');
+      const voiceSampleAudio = document.getElementById('voiceSampleAudio');
+      const voiceRecordBtn = document.getElementById('voiceRecordBtn');
+      const voiceRecordLabel = document.getElementById('voiceRecordLabel');
+      const voiceUploadBtn = document.getElementById('voiceUploadBtn');
+      const voiceSampleFileInput = document.getElementById('voiceSampleFileInput');
+      const voiceSampleClear = document.getElementById('voiceSampleClear');
+
+      function showSample(dataUri){
+        voiceSampleDataUri = dataUri;
+        if (dataUri){
+          voiceSampleAudio.src = dataUri;
+          voiceSamplePreview.style.display = 'block';
+          voiceSampleClear.style.display = 'flex';
+        } else {
+          voiceSamplePreview.style.display = 'none';
+          voiceSampleClear.style.display = 'none';
+        }
+      }
+      if (voiceSampleDataUri) showSample(voiceSampleDataUri);
+
+      function fileToDataUri(file){
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      voiceUploadBtn.addEventListener('click', () => voiceSampleFileInput.click());
+      voiceSampleFileInput.addEventListener('change', async () => {
+        const file = voiceSampleFileInput.files[0];
+        if (!file) return;
+        const dataUri = await fileToDataUri(file);
+        localStorage.setItem('resolve-voice-sample', dataUri);
+        showSample(dataUri);
+      });
+
+      voiceSampleClear.addEventListener('click', () => {
+        localStorage.removeItem('resolve-voice-sample');
+        showSample(null);
+      });
+
+      // Recording uses MediaRecorder — also feature-detected, since it
+      // needs mic permission and isn't universally available.
+      if (navigator.mediaDevices && window.MediaRecorder){
+        let mediaRecorder = null;
+        let chunks = [];
+        let recordTimer = null;
+
+        voiceRecordBtn.addEventListener('click', async () => {
+          if (mediaRecorder && mediaRecorder.state === 'recording'){
+            mediaRecorder.stop();
+            return;
+          }
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream);
+            chunks = [];
+            mediaRecorder.ondataavailable = (e) => chunks.push(e.data);
+            mediaRecorder.onstop = async () => {
+              stream.getTracks().forEach(t => t.stop());
+              clearInterval(recordTimer);
+              voiceRecordBtn.classList.remove('recording');
+              voiceRecordLabel.textContent = 'record';
+              const blob = new Blob(chunks, { type: 'audio/webm' });
+              const dataUri = await fileToDataUri(blob);
+              localStorage.setItem('resolve-voice-sample', dataUri);
+              showSample(dataUri);
+            };
+            mediaRecorder.start();
+            voiceRecordBtn.classList.add('recording');
+            let seconds = 0;
+            voiceRecordLabel.textContent = '0s';
+            recordTimer = setInterval(() => {
+              seconds++;
+              voiceRecordLabel.textContent = seconds + 's';
+              if (seconds >= 15) mediaRecorder.stop(); // hard cap, keeps samples short
+            }, 1000);
+          } catch (err) {
+            voiceStatus.style.display = 'flex';
+            voiceStatus.textContent = 'Microphone access was blocked — allow it to record a voice sample.';
+            setTimeout(() => { voiceStatus.style.display = 'none'; }, 4000);
+          }
+        });
+      } else {
+        voiceRecordBtn.disabled = true;
+        voiceRecordBtn.title = 'Recording not supported in this browser — use upload instead.';
+      }
+
+      voiceSettingsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        voiceSettingsPanel.style.display = voiceSettingsPanel.style.display === 'none' ? 'block' : 'none';
+      });
+      document.addEventListener('click', (e) => {
+        if (!voiceSettingsPanel.contains(e.target) && e.target !== voiceSettingsBtn){
+          voiceSettingsPanel.style.display = 'none';
+        }
+      });
+    }
+
+    // ---- speech INPUT ----
+    let recognition = null;
+    if (SpeechRecognition){
+      micBtn.style.display = 'flex';
+      recognition = new SpeechRecognition();
+      recognition.lang = selectedLang;
+      recognition.interimResults = true;
+      recognition.continuous = false;
+
+      const idleIcon = micBtn.querySelector('.mic-icon-idle');
+      const listeningIcon = micBtn.querySelector('.mic-icon-listening');
+      let listening = false;
+
+      function setListening(on){
+        listening = on;
+        micBtn.classList.toggle('listening', on);
+        idleIcon.style.display = on ? 'none' : 'block';
+        listeningIcon.style.display = on ? 'block' : 'none';
+        voiceStatus.style.display = on ? 'flex' : 'none';
+        if (on) voiceStatus.innerHTML = '<span class="dot"></span>listening…';
+      }
+
+      micBtn.addEventListener('click', () => {
+        if (listening){ recognition.stop(); return; }
+        try { recognition.start(); } catch { /* already started — ignore */ }
+      });
+
+      recognition.addEventListener('start', () => setListening(true));
+      recognition.addEventListener('end', () => setListening(false));
+      recognition.addEventListener('error', (e) => {
+        setListening(false);
+        voiceStatus.style.display = 'flex';
+        voiceStatus.textContent = e.error === 'not-allowed'
+          ? 'Microphone access was blocked — allow it in your browser to use voice input.'
+          : `Voice input error: ${e.error}`;
+        setTimeout(() => { voiceStatus.style.display = 'none'; }, 4000);
+      });
+
+      recognition.addEventListener('result', (e) => {
+        const transcript = Array.from(e.results).map(r => r[0].transcript).join(' ').trim();
+        voiceStatus.innerHTML = `<span class="dot"></span>"${transcript}"`;
+        if (!e.results[e.results.length - 1].isFinal) return;
+
+        // A short list of real voice commands, matched before falling back
+        // to treating the transcript as a prompt. This is plain keyword
+        // matching, not language understanding — it won't catch paraphrases
+        // ("switch it to video" works, "make this a longer clip" doesn't).
+        // Free-form understanding needs an LLM in the loop (see the
+        // conversational-agent phase discussed separately).
+        const t = transcript.toLowerCase();
+        const modeMatch = t.match(/switch to (image|reel|video)( mode)?/);
+        if (modeMatch){
+          const targetBtn = document.querySelector(`.mode-toggle button[data-mode="${modeMatch[1]}"]`);
+          if (targetBtn) targetBtn.click();
+          speak(`Switched to ${modeMatch[1]} mode.`);
+          return;
+        }
+        if (/^(generate|run it|go|create it)\.?$/.test(t.trim())){
+          speak('Generating.');
+          goBtn.click();
+          return;
+        }
+        if (/(try again|retry|regenerate)/.test(t)){
+          speak('Trying again.');
+          goBtn.click();
+          return;
+        }
+        if (/(what went wrong|what happened|read the error|any errors?)/.test(t)){
+          const status = stageStatus.textContent || '';
+          speak(status.startsWith('error') ? status.replace(/^error:\s*/i, '') : "There's no error right now.");
+          return;
+        }
+
+        // Not a recognized command — treat it as the prompt itself.
+        promptInput.value = transcript;
+        promptInput.dispatchEvent(new Event('input'));
+      });
+    }
+  })();
+
+  goBtn.addEventListener('click', async () => {
+    const val = promptInput.value.trim();
+    if(!val){ promptInput.focus(); return; }
+    goBtn.disabled = true;
+    goBtn.classList.add('loading');
+    const usedRef = referenceDataUrl;
+    const usedFile = referenceFile;
+
+    stage.classList.add('active');
+    stage.classList.toggle('vertical', mode === 'reel');
+    resizeCanvas();
+    let stopped = false;
+    runResolveAnimation(() => { /* animation finished on its own — keep waiting for the real result below */ }, () => stopped);
+
+    try {
+      const url = await callGenerateAPI(val, mode, usedFile);
+      stopped = true;
+      addToGallery(val, mode, usedRef, url);
+      stageStatus.textContent = 'done';
+      if (window.ResolveVoice) window.ResolveVoice.speak(`Your ${mode} is ready.`);
+    } catch (err) {
+      stopped = true;
+      stageStatus.textContent = `error: ${err.message}`;
+      console.error(err);
+      if (window.ResolveVoice) window.ResolveVoice.speak(`Something went wrong. ${err.message}`);
+    } finally {
+      goBtn.disabled = false;
+      goBtn.classList.remove('loading');
+      setTimeout(() => stage.classList.remove('active'), stageStatus.textContent.startsWith('error') ? 4000 : 400);
+      promptInput.value = '';
+      promptInput.style.height = 'auto';
+      referenceFile = null;
+      referenceDataUrl = null;
+      attachInput.value = '';
+      attachPreview.style.display = 'none';
+    }
+  });
+
+  document.getElementById('apiStatusLink').addEventListener('click', async (e) => {
+    e.preventDefault();
+    try {
+      const res = await fetch('/api/health');
+      const data = await res.json();
+      alert(data.providerConfigured
+        ? 'Connected — REPLICATE_API_TOKEN and at least IMAGE_MODEL are set on the server.'
+        : 'Server is running, but no provider is configured yet. Set REPLICATE_API_TOKEN and IMAGE_MODEL/REEL_MODEL/VIDEO_MODEL in server/.env, then restart the server.');
+    } catch (err) {
+      alert('Could not reach the backend at /api/health — make sure the server is running (npm start).');
+    }
+  });
+
+  window.addEventListener('resize', () => { if(stage.classList.contains('active')) resizeCanvas(); });
+</script>
+
+<script src="/app.js"></script>
+<script>Resolve.initNav();</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Join team — Resolve</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared.css">
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <a href="/" class="logo"><span class="dot"></span>Resolve</a>
+    <nav id="navAuth"></nav>
+  </header>
+</div>
+
+<div class="wrap-narrow" style="padding-top:60px; text-align:center;">
+  <div id="loading" class="loading-note">checking invite…</div>
+
+  <div id="notSignedIn" style="display:none;">
+    <div class="page-eyebrow" style="text-align:left;">// team invite</div>
+    <h1 class="page-title" style="text-align:left;">You've been invited</h1>
+    <p class="page-sub" style="text-align:left;">Sign in or create an account with the email this invite was sent to, then come back to this link to join.</p>
+    <div class="card" style="text-align:left;">
+      <a class="btn btn-primary btn-block" id="signupLink" style="margin-bottom:10px;">Create account</a>
+      <a class="btn btn-ghost btn-block" id="loginLink">Sign in</a>
+    </div>
+  </div>
+
+  <div id="joining" style="display:none;" class="loading-note">joining team…</div>
+
+  <div id="success" style="display:none;">
+    <div class="card">
+      <div style="font-family:'Fraunces', serif; font-size:20px; margin-bottom:8px;">You're in 🎉</div>
+      <p style="color:var(--muted); font-size:14px; margin:0 0 18px;" id="successText"></p>
+      <a href="/team.html" class="btn btn-primary btn-block">Go to team</a>
+    </div>
+  </div>
+
+  <div id="errorState" style="display:none;">
+    <div class="card">
+      <div class="form-error show" id="errorText"></div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap"><footer>Resolve — prompt to image, reel &amp; video.</footer></div>
+
+<script src="/app.js"></script>
+<script>
+  (async function(){
+    Resolve.initNav();
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('token');
+    const show = (id) => { ['loading','notSignedIn','joining','success','errorState'].forEach(x =>
+      document.getElementById(x).style.display = x === id ? 'block' : 'none'); };
+
+    if (!token){
+      show('errorState');
+      document.getElementById('errorText').textContent = 'This invite link is missing its token.';
+      return;
+    }
+
+    const me = await fetch('/api/auth/me').then(r => r.ok ? r.json() : null).catch(() => null);
+
+    if (!me){
+      show('notSignedIn');
+      const next = encodeURIComponent(window.location.pathname + window.location.search);
+      document.getElementById('signupLink').href = `/signup.html?next=${next}`;
+      document.getElementById('loginLink').href = `/login.html?next=${next}`;
+      return;
+    }
+
+    show('joining');
+    try {
+      const res = await fetch('/api/teams/accept-invite', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not join the team.');
+      show('success');
+      document.getElementById('successText').textContent = `You've joined ${data.team.name}.`;
+    } catch (err) {
+      show('errorState');
+      document.getElementById('errorText').textContent = err.message;
+    }
+  })();
+</script>
+
+</body>
+</html>

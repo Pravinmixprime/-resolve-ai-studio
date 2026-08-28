@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Secrets — never commit this. Real tokens and session secrets live here.
+server/.env
+
+# Local data store — contains password hashes and user emails. Also,
+# Render's filesystem resets on redeploy, so this shouldn't be relied on
+# there anyway (see README's deployment notes).
+data/db.json
+
+# Logs
+npm-debug.log*
+*.log
+
+# OS junk
+.DS_Store
+Thumbs.db
