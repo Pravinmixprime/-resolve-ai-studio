@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/shared.css">
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <style>
   .pricing-grid{
     display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -105,19 +106,34 @@
     </div>
   </div>
 
-  <div style="margin-top:40px;">
-    <h2 style="font-family:'Fraunces', serif; font-weight:500; font-size:20px; margin-bottom:4px;">Need more credits?</h2>
-    <p style="color:var(--muted); font-size:13.5px; margin:0;">Top up anytime, on any plan.</p>
+  <div style="margin-top:40px;" id="rechargeSection">
+    <h2 style="font-family:'Fraunces', serif; font-weight:500; font-size:20px; margin-bottom:4px;">Recharge credits</h2>
+    <p style="color:var(--muted); font-size:13.5px; margin:0 0 16px;">Any amount, calculated at the same rate as everything above (1 credit = ₹0.10) — or use a quick pick for a small bonus on larger amounts.</p>
+
+    <div class="card" style="max-width:420px; margin-bottom:18px;">
+      <label for="customAmount" style="margin-top:0;">Amount (₹)</label>
+      <input type="number" id="customAmount" min="10" step="10" placeholder="500">
+      <div id="customAmountPreview" style="font-family:'JetBrains Mono', monospace; font-size:13px; color:var(--cyan); margin-top:10px;">Enter an amount to see how many credits you'll get</div>
+      <div class="form-error" id="rechargeError"></div>
+      <div class="form-success" id="rechargeSuccess"></div>
+      <button class="btn btn-primary btn-block" id="rechargeBtn" style="margin-top:16px;">Recharge</button>
+    </div>
+
     <div class="topup-grid">
       <div class="topup-card">
         <div class="topup-price">₹100</div>
-        <div class="topup-credits">900 credits</div>
+        <div class="topup-credits">1,000 credits</div>
       </div>
       <div class="topup-card">
         <div class="topup-price">₹500</div>
-        <div class="topup-credits">5,000 credits</div>
+        <div class="topup-credits">5,500 credits <span style="color:var(--amber);">· 10% bonus</span></div>
+      </div>
+      <div class="topup-card">
+        <div class="topup-price">₹1,000</div>
+        <div class="topup-credits">11,500 credits <span style="color:var(--amber);">· 15% bonus</span></div>
       </div>
     </div>
+
   </div>
 
   <div style="margin-top:40px;">
@@ -129,22 +145,161 @@
       <tr><td>Video (20s)</td><td>3,500</td><td>₹350</td></tr>
     </table>
   </div>
-
-  <div class="note-box">
-    These numbers come from real cost research (Replicate's actual per-generation
-    pricing, converted to INR, priced at roughly 2× cost for margin) — they're
-    not arbitrary. That said, nothing here is connected to real billing yet.
-    Every account currently shows as "Free" regardless of what's picked.
-    Wiring this up for real needs a payment processor (Razorpay is the
-    natural fit for INR) plus a credit ledger that deducts on each
-    generation and blocks at zero.
-  </div>
 </div>
 
 <div class="wrap"><footer>Resolve — prompt to image, reel &amp; video.</footer></div>
 
 <script src="/app.js"></script>
-<script>Resolve.initNav();</script>
+<script>
+  Resolve.initNav();
+
+  // Mirrors the server's bonus-tier math (server/index.js: creditsForRupees)
+  // for display only — the server recomputes this itself and is the only
+  // thing that actually grants credits.
+  function previewCredits(amount){
+    const base = amount * 10;
+    if (amount >= 1000) return Math.round(base * 1.15);
+    if (amount >= 500) return Math.round(base * 1.10);
+    return Math.round(base);
+  }
+
+  const amountInput = document.getElementById('customAmount');
+  const preview = document.getElementById('customAmountPreview');
+  const rechargeBtn = document.getElementById('rechargeBtn');
+  const errorEl = document.getElementById('rechargeError');
+  const successEl = document.getElementById('rechargeSuccess');
+
+  function updatePreview(){
+    const amount = Number(amountInput.value);
+    if (!amount || amount <= 0){
+      preview.textContent = "Enter an amount to see how many credits you'll get";
+      return;
+    }
+    const credits = previewCredits(amount);
+    const bonus = amount >= 1000 ? ' (15% bonus)' : amount >= 500 ? ' (10% bonus)' : '';
+    preview.textContent = `₹${amount} → ${credits.toLocaleString()} credits${bonus}`;
+  }
+  amountInput.addEventListener('input', updatePreview);
+
+  document.querySelectorAll('.topup-card').forEach(card => {
+    card.style.cursor = 'pointer';
+    card.addEventListener('click', () => {
+      const amount = Number(card.querySelector('.topup-price').textContent.replace(/[^\d]/g, ''));
+      amountInput.value = amount;
+      updatePreview();
+      amountInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  });
+
+  let paymentConfig = null;
+  fetch('/api/payments/config').then(r => r.json()).then(d => { paymentConfig = d; }).catch(() => { paymentConfig = { configured: false }; });
+
+  async function doRecharge(){
+    errorEl.classList.remove('show');
+    successEl.classList.remove('show');
+    const amount = Number(amountInput.value);
+    if (!amount || amount <= 0){
+      errorEl.textContent = 'Enter a valid amount first.';
+      errorEl.classList.add('show');
+      return;
+    }
+    const user = Resolve.getUser() || await Resolve.initNav();
+    if (!user){
+      window.location.href = '/login.html?next=' + encodeURIComponent('/pricing.html');
+      return;
+    }
+
+    if (paymentConfig && paymentConfig.configured){
+      await payWithRazorpay(amount, user);
+    } else {
+      await payWithDemoRecharge(amount);
+    }
+  }
+
+  // Real payment: create an order server-side, open Razorpay's own hosted
+  // checkout (card/UPI/etc. never touch our servers directly), then send
+  // the result back for signature verification before any credit is granted.
+  async function payWithRazorpay(amount, user){
+    rechargeBtn.disabled = true;
+    rechargeBtn.textContent = 'Opening checkout…';
+    try {
+      const orderRes = await fetch('/api/payments/create-order', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amountRupees: amount }),
+      });
+      const order = await orderRes.json();
+      if (!orderRes.ok) throw new Error(order.error || 'Could not start checkout.');
+
+      rechargeBtn.disabled = false;
+      rechargeBtn.textContent = 'Recharge';
+
+      const rzp = new Razorpay({
+        key: order.keyId,
+        order_id: order.orderId,
+        amount: order.amount,
+        currency: order.currency,
+        name: 'Resolve',
+        description: `${amount} credits recharge`,
+        prefill: { name: user.name, email: user.email },
+        theme: { color: '#f2a93b' },
+        handler: async function(response){
+          try {
+            const verifyRes = await fetch('/api/payments/verify', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(response),
+            });
+            const result = await verifyRes.json();
+            if (!verifyRes.ok) throw new Error(result.error || 'Payment could not be verified.');
+            successEl.textContent = `Payment successful — added ${result.added.toLocaleString()} credits. New balance: ${result.credits.toLocaleString()}.`;
+            successEl.classList.add('show');
+            amountInput.value = '';
+            updatePreview();
+          } catch (err) {
+            errorEl.textContent = err.message;
+            errorEl.classList.add('show');
+          }
+        },
+        modal: {
+          ondismiss: function(){ /* user closed the checkout — no error, they just changed their mind */ },
+        },
+      });
+      rzp.open();
+    } catch (err) {
+      errorEl.textContent = err.message;
+      errorEl.classList.add('show');
+      rechargeBtn.disabled = false;
+      rechargeBtn.textContent = 'Recharge';
+    }
+  }
+
+  // Fallback used only while no Razorpay keys are configured on the
+  // server — directly grants credits with no real payment behind it, for
+  // testing the credit system itself. Disabled automatically server-side
+  // the moment real keys are added (see server/index.js).
+  async function payWithDemoRecharge(amount){
+    rechargeBtn.disabled = true;
+    rechargeBtn.textContent = 'Processing…';
+    try {
+      const res = await fetch('/api/credits/recharge', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amountRupees: amount }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not recharge.');
+      successEl.textContent = `Added ${data.added.toLocaleString()} credits. New balance: ${data.credits.toLocaleString()}.`;
+      successEl.classList.add('show');
+      amountInput.value = '';
+      updatePreview();
+    } catch (err) {
+      errorEl.textContent = err.message;
+      errorEl.classList.add('show');
+    } finally {
+      rechargeBtn.disabled = false;
+      rechargeBtn.textContent = 'Recharge';
+    }
+  }
+  rechargeBtn.addEventListener('click', doRecharge);
+</script>
 
 </body>
 </html>

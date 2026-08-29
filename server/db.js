@@ -27,9 +27,10 @@ function readDb(){
     data.teams ||= [];
     data.teamInvites ||= [];
     data.shareLinks ||= [];
+    data.paymentOrders ||= [];
     return data;
   } catch {
-    return { users: [], generations: [], teams: [], teamInvites: [], shareLinks: [] };
+    return { users: [], generations: [], teams: [], teamInvites: [], shareLinks: [], paymentOrders: [] };
   }
 }
 
@@ -65,6 +66,7 @@ function createUser({ name, email, passwordHash }){
     email,
     passwordHash,
     plan: 'free',
+    credits: 250, // matches the Free plan's monthly allowance
     teamId: null,   // a user belongs to at most one team in this starter
     teamRole: null, // 'owner' | 'member', meaningful only when teamId is set
     createdAt: new Date().toISOString(),
@@ -81,6 +83,57 @@ function updateUser(id, patch){
   Object.assign(user, patch);
   writeDb(db);
   return user;
+}
+
+// ---- credits ----
+// Deducts if (and only if) the balance covers it — returns the updated user,
+// or null if the balance was insufficient (nothing is deducted in that case).
+function deductCredits(userId, amount){
+  const db = readDb();
+  const user = db.users.find(u => u.id === userId);
+  if (!user || (user.credits || 0) < amount) return null;
+  user.credits -= amount;
+  writeDb(db);
+  return user;
+}
+
+function addCredits(userId, amount){
+  const db = readDb();
+  const user = db.users.find(u => u.id === userId);
+  if (!user) return null;
+  user.credits = (user.credits || 0) + amount;
+  writeDb(db);
+  return user;
+}
+
+// ---- payment orders (Razorpay) ----
+// A record created the moment we ask Razorpay for an order, BEFORE the user
+// pays. This is what verification checks against — the amount and user come
+// from here, never from anything the client claims when it reports the
+// payment back. Also gives us idempotency: `credited` stops a replayed or
+// double-submitted verification from granting credits twice.
+function createPaymentOrder({ orderId, userId, amountRupees }){
+  const db = readDb();
+  db.paymentOrders ||= [];
+  const record = { orderId, userId, amountRupees, credited: false, createdAt: new Date().toISOString() };
+  db.paymentOrders.push(record);
+  writeDb(db);
+  return record;
+}
+
+function findPaymentOrder(orderId){
+  const db = readDb();
+  return (db.paymentOrders || []).find(o => o.orderId === orderId) || null;
+}
+
+function markPaymentCredited(orderId, creditsAdded){
+  const db = readDb();
+  const order = (db.paymentOrders || []).find(o => o.orderId === orderId);
+  if (!order) return null;
+  order.credited = true;
+  order.creditsAdded = creditsAdded;
+  writeDb(db);
+  return order;
 }
 
 // ---- teams (company/workspace-level multi-user access) ----
@@ -234,6 +287,8 @@ function toPublicUser(user){
 
 module.exports = {
   findUserByEmail, findUserById, createUser, updateUser,
+  deductCredits, addCredits,
+  createPaymentOrder, findPaymentOrder, markPaymentCredited,
   createTeam, findTeamById, updateTeam, getTeamMembers, setUserTeam, removeUserFromTeam,
   createInvite, findInviteByToken, markInviteAccepted, getPendingInvites, deleteInvite,
   addGeneration, findGenerationById, getHistoryFor,

@@ -952,6 +952,13 @@
     if (file) form.append('reference', file);
     const res = await fetch('/api/generate', { method: 'POST', body: form });
     const data = await res.json();
+    if (res.status === 401){
+      window.location.href = '/login.html?next=' + encodeURIComponent('/#create');
+      throw new Error('Redirecting to sign in…');
+    }
+    if (res.status === 402){
+      throw new Error(data.error + ' Redirecting to pricing…', { cause: 'credits' });
+    }
     if (!res.ok) throw new Error(data.error || 'Generation failed.');
     return data.url;
   }
@@ -1297,7 +1304,12 @@
       stopped = true;
       stageStatus.textContent = `error: ${err.message}`;
       console.error(err);
-      if (window.ResolveVoice) window.ResolveVoice.speak(`Something went wrong. ${err.message}`);
+      if (err.cause === 'credits'){
+        if (window.ResolveVoice) window.ResolveVoice.speak('Not enough credits. Taking you to the pricing page.');
+        setTimeout(() => { window.location.href = '/pricing.html'; }, 1800);
+      } else if (window.ResolveVoice) {
+        window.ResolveVoice.speak(`Something went wrong. ${err.message}`);
+      }
     } finally {
       goBtn.disabled = false;
       goBtn.classList.remove('loading');

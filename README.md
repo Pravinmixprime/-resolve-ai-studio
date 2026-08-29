@@ -70,6 +70,60 @@ Runway or Luma directly (video, more control, pricier), Stability AI
    ```
 5. Open `http://localhost:3000`.
 
+## Real payment (Razorpay)
+
+Recharging credits now uses **real payment** when configured — Razorpay's
+Orders API and Checkout, with server-side signature verification, following
+the current officially-documented flow:
+
+1. Server creates a Razorpay order for the requested amount and records it
+   itself (`db.createPaymentOrder`) — this record, not anything the browser
+   says later, is what verification checks against.
+2. Browser opens Razorpay's own hosted checkout (card, UPI, netbanking,
+   etc.) — card details never touch this server.
+3. On success, the browser reports the result back, and the server verifies
+   it by recomputing the HMAC-SHA256 signature
+   (`order_id|payment_id`, signed with your key secret) and comparing it to
+   what Razorpay sent — only a match grants credits. A replayed or
+   duplicate verification is caught (`credited` flag) and doesn't grant
+   credits twice.
+
+**To turn this on:** add `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` to
+`server/.env` (from your Razorpay dashboard → Settings → API Keys — test
+keys, `rzp_test_...`, work identically for trying this out before going
+live). The moment those are set:
+
+- The pricing page automatically uses real Razorpay checkout instead of the
+  old direct-recharge fallback.
+- **The old direct-recharge endpoint is disabled outright** — it returns a
+  403 rather than silently granting free credits, which is what it would
+  otherwise let anyone do once real payment exists alongside it.
+
+Without those keys set, the site falls back to the old direct-recharge
+behavior automatically — useful for testing the credit system itself, not
+for a live site with real users.
+
+## Credits & custom recharge
+
+Generation now requires signing in and costs credits, at the rates from the
+pricing research: image = 50, reel = 1,000, video = 3,500 (1 credit = ₹0.10).
+New signups get 250 free credits. Credits are only deducted on a
+**successful** generation — a failed request (bad token, provider error)
+never costs the user anything, and running out of credits blocks the
+request *before* the (paid) provider call is ever made.
+
+**pricing.html** has a real custom-amount recharge calculator — type any
+₹ amount and see exactly how many credits it becomes, live, with bonus
+tiers for larger amounts (10% at ₹500+, 15% at ₹1,000+). The bonus math is
+computed server-side only (`creditsForRupees` in `server/index.js`) — the
+client never gets to say how many credits an amount is worth, only the
+rupee amount itself, which matters once real payment is involved.
+
+**Real payment is now wired up** — see the Razorpay section above. This
+section's calculator and bonus tiers apply the same way whether a recharge
+goes through real Razorpay checkout or (if no keys are configured yet) the
+direct test-only fallback.
+
 ## Reference image uploads
 
 Each mode now has an optional "Attach reference" control next to the prompt

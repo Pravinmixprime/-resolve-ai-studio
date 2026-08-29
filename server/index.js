@@ -29,6 +29,7 @@ const express = require('express');
 const multer = require('multer');
 const session = require('express-session');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const db = require('./db');
 const fetch = global.fetch; // Node 18+ has fetch built in
 
@@ -229,6 +230,121 @@ app.post('/api/teams/leave', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
+// ---- credits & payment (Razorpay) ----
+const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
+const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
+const razorpayConfigured = Boolean(RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET);
+
+let razorpayInstance = null;
+if (razorpayConfigured) {
+  const Razorpay = require('razorpay');
+  razorpayInstance = new Razorpay({ key_id: RAZORPAY_KEY_ID, key_secret: RAZORPAY_KEY_SECRET });
+}
+
+app.get('/api/credits/me', requireAuth, (req, res) => {
+  const user = db.findUserById(req.session.userId);
+  res.json({ credits: user.credits || 0, costs: CREDIT_COSTS });
+});
+
+app.get('/api/payments/config', (req, res) => {
+  res.json({ configured: razorpayConfigured, keyId: razorpayConfigured ? RAZORPAY_KEY_ID : null });
+});
+
+// Step 1 of the real flow: create a Razorpay order for the amount BEFORE
+// any payment happens. We record it ourselves (db.createPaymentOrder) so
+// that when the client reports a completed payment back to us, we check
+// against what WE said the order was for — never what the client claims.
+app.post('/api/payments/create-order', requireAuth, async (req, res) => {
+  if (!razorpayConfigured) {
+    return res.status(503).json({ error: 'Payment isn\u2019t configured on this server yet.' });
+  }
+  const amount = Number((req.body || {}).amountRupees);
+  if (!amount || amount <= 0) {
+    return res.status(400).json({ error: 'A positive rupee amount is required.' });
+  }
+  try {
+    const order = await razorpayInstance.orders.create({
+      amount: Math.round(amount * 100), // Razorpay wants paise, not rupees
+      currency: 'INR',
+      receipt: `resolve_${req.session.userId}_${Date.now()}`,
+    });
+    db.createPaymentOrder({ orderId: order.id, userId: req.session.userId, amountRupees: amount });
+    res.json({ orderId: order.id, amount: order.amount, currency: order.currency, keyId: RAZORPAY_KEY_ID });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Could not create payment order.' });
+  }
+});
+
+// Step 2: the browser reports back what Razorpay's checkout gave it. This
+// is the security-critical step — the payment isn't trusted until the
+// signature checks out against OUR key_secret, proving Razorpay (and only
+// Razorpay) actually produced it for THIS order and payment pair.
+app.post('/api/payments/verify', requireAuth, (req, res) => {
+  if (!razorpayConfigured) {
+    return res.status(503).json({ error: 'Payment isn\u2019t configured on this server yet.' });
+  }
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
+  if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    return res.status(400).json({ error: 'Missing payment details.' });
+  }
+
+  const order = db.findPaymentOrder(razorpay_order_id);
+  if (!order || order.userId !== req.session.userId) {
+    return res.status(404).json({ error: 'No matching order for this account.' });
+  }
+  if (order.credited) {
+    // Already processed (e.g. a duplicate callback) — return the same
+    // result again rather than crediting twice or erroring.
+    return res.json({ credits: db.findUserById(req.session.userId).credits, added: order.creditsAdded, alreadyProcessed: true });
+  }
+
+  const expectedSignature = crypto
+    .createHmac('sha256', RAZORPAY_KEY_SECRET)
+    .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+    .digest('hex');
+  if (expectedSignature !== razorpay_signature) {
+    return res.status(400).json({ error: 'Payment could not be verified.' });
+  }
+
+  const creditsToAdd = creditsForRupees(order.amountRupees);
+  const user = db.addCredits(req.session.userId, creditsToAdd);
+  db.markPaymentCredited(razorpay_order_id, creditsToAdd);
+  res.json({ credits: user.credits, added: creditsToAdd });
+});
+
+// Direct, unverified recharge — no real money checked at all. This only
+// ever existed to test the credit system (balances, deduction, blocking at
+// zero) before Razorpay was wired in. Once real keys are configured, it's
+// disabled outright: leaving it live alongside real payment would let
+// anyone grant themselves free credits by calling it directly.
+app.post('/api/credits/recharge', requireAuth, (req, res) => {
+  if (razorpayConfigured) {
+    return res.status(403).json({ error: 'Direct recharge is disabled now that real payment is configured. Use the checkout flow instead.' });
+  }
+  const { amountRupees } = req.body || {};
+  const amount = Number(amountRupees);
+  if (!amount || amount <= 0) {
+    return res.status(400).json({ error: 'A positive rupee amount is required.' });
+  }
+  const creditsToAdd = creditsForRupees(amount);
+  const user = db.addCredits(req.session.userId, creditsToAdd);
+  res.json({ credits: user.credits, added: creditsToAdd, demoMode: true });
+});
+
+// Bonus tiers for larger top-ups — computed here, server-side, and nowhere
+// else. The client only ever sends a rupee amount; it never gets to say
+// how many credits that should be worth. Mirror this exact logic in the
+// frontend's live preview so the number shown matches what's actually
+// granted, but the frontend's copy is just for display — this function is
+// what actually decides.
+function creditsForRupees(amount){
+  const base = amount * 10; // 1 credit = ₹0.10
+  if (amount >= 1000) return Math.round(base * 1.15);
+  if (amount >= 500) return Math.round(base * 1.10);
+  return Math.round(base);
+}
+
 // ---- per-item share links ----
 app.post('/api/share/:generationId', requireAuth, (req, res) => {
   const generation = db.findGenerationById(Number(req.params.generationId));
@@ -278,6 +394,11 @@ const VIDEO_MODEL = process.env.VIDEO_MODEL || '';
 // below (visible on the model's own Replicate page) was current as of this
 // writing; check replicate.com/lucataco/xtts-v2/versions if it's changed.
 const TTS_MODEL = process.env.TTS_MODEL || '';
+
+// Credit costs per generation — matches the researched retail pricing
+// (1 credit = ₹0.10). These are deliberately NOT proportional to raw
+// provider cost alone; they include margin, same as the pricing page.
+const CREDIT_COSTS = { image: 50, reel: 1000, video: 3500 };
 
 async function runReplicate(model, input) {
   if (!REPLICATE_API_TOKEN) {
@@ -374,13 +495,22 @@ async function createSpeech(text, language, speakerDataUri) {
   return Array.isArray(output) ? output[0] : output;
 }
 
-app.post('/api/generate', upload.single('reference'), async (req, res) => {
+app.post('/api/generate', requireAuth, upload.single('reference'), async (req, res) => {
   const { prompt, mode } = req.body || {};
   if (!prompt || typeof prompt !== 'string') {
     return res.status(400).json({ error: 'A text prompt is required.' });
   }
   if (mode !== 'image' && mode !== 'reel' && mode !== 'video') {
     return res.status(400).json({ error: 'mode must be "image", "reel", or "video".' });
+  }
+
+  const user = db.findUserById(req.session.userId);
+  const cost = CREDIT_COSTS[mode];
+  if ((user.credits || 0) < cost) {
+    return res.status(402).json({
+      error: `Not enough credits — ${mode} costs ${cost} credits, you have ${user.credits || 0}. Top up on the pricing page.`,
+      code: 'insufficient_credits',
+    });
   }
 
   // If the user attached a reference image, turn it into a data URI —
@@ -396,23 +526,18 @@ app.post('/api/generate', upload.single('reference'), async (req, res) => {
     else if (mode === 'reel') url = await createReel(prompt, referenceDataUri);
     else url = await createVideo(prompt, referenceDataUri);
 
-    // Only logged-in users get history — there's nowhere to attach it to
-    // for an anonymous visitor. Not having an account just means this
-    // particular render isn't saved for later. If the user is on a team,
-    // tag it with that team so teammates see it in their shared history too.
-    let generationId = null;
-    if (req.session.userId) {
-      const creator = db.findUserById(req.session.userId);
-      const record = db.addGeneration({
-        userId: req.session.userId,
-        teamId: creator?.teamId || null,
-        mode, prompt, url,
-        referenceUsed: !!referenceDataUri,
-      });
-      generationId = record.id;
-    }
+    // Only deduct on a SUCCESSFUL generation — a failed request (bad
+    // token, provider error) shouldn't cost the user anything.
+    const updatedUser = db.deductCredits(user.id, cost);
 
-    res.json({ url, generationId });
+    const record = db.addGeneration({
+      userId: req.session.userId,
+      teamId: user.teamId || null,
+      mode, prompt, url,
+      referenceUsed: !!referenceDataUri,
+    });
+
+    res.json({ url, generationId: record.id, creditsRemaining: updatedUser?.credits ?? user.credits });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message || 'Generation failed.' });

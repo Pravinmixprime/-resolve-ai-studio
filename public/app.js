@@ -46,6 +46,10 @@ const Resolve = (function(){
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
+        <div id="drawerCredits" style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-alt); border:1px solid var(--card-border); border-radius:9px; padding:10px 12px; margin-bottom:14px; font-family:'JetBrains Mono', monospace; font-size:12.5px;">
+          <span style="color:var(--muted);">credits</span>
+          <span id="drawerCreditsValue" style="color:var(--amber); font-weight:600;">—</span>
+        </div>
         <nav class="side-drawer-nav">
           <a href="/profile.html">Profile</a>
           <a href="/history.html">History</a>
@@ -90,6 +94,7 @@ const Resolve = (function(){
     document.getElementById('drawerAvatar').textContent = initials(user.name);
     document.getElementById('drawerName').textContent = user.name;
     document.getElementById('drawerEmail').textContent = user.email;
+    document.getElementById('drawerCreditsValue').textContent = (user.credits ?? 0).toLocaleString();
     el.innerHTML = `<button class="avatar" id="avatarBtn" aria-label="Open account menu">${initials(user.name)}</button>`;
     document.getElementById('avatarBtn').addEventListener('click', openDrawer);
   }
