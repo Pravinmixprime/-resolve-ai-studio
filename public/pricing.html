@@ -33,6 +33,24 @@
     background: var(--bg-alt); border:1px solid var(--card-border);
     font-size:13px; color: var(--muted); line-height:1.6;
   }
+  .topup-grid{
+    display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap:14px; margin-top:16px;
+  }
+  .topup-card{
+    background: var(--card); border:1px solid var(--card-border); border-radius:12px;
+    padding:18px; text-align:center;
+  }
+  .topup-price{ font-family:'Fraunces', serif; font-size:24px; margin-bottom:4px; }
+  .topup-credits{ font-family:'JetBrains Mono', monospace; font-size:12px; color: var(--cyan); }
+  .cost-table{
+    width:100%; border-collapse:collapse; margin-top:14px; font-size:13px;
+  }
+  .cost-table th, .cost-table td{
+    text-align:left; padding:8px 10px; border-top:1px solid var(--card-border);
+  }
+  .cost-table th{ color: var(--muted); font-family:'JetBrains Mono', monospace; font-size:11px; text-transform:uppercase; letter-spacing:.06em; font-weight:600; }
+  .cost-table td:first-child{ color: var(--text); }
 </style>
 </head>
 <body>
@@ -44,17 +62,17 @@
   </header>
 
   <div class="page-eyebrow">// pricing</div>
-  <h1 class="page-title">Simple, usage-based pricing</h1>
-  <p class="page-sub">Start free. Upgrade when you're generating more than the free tier covers.</p>
+  <h1 class="page-title">Credit-based pricing</h1>
+  <p class="page-sub">Every plan includes a monthly credit allowance — 1 credit = ₹0.10. Different content types cost different amounts of credit because they genuinely cost different amounts to generate: a video costs over 200× what an image does behind the scenes, so pricing reflects that instead of pretending everything's equal.</p>
 
   <div class="pricing-grid">
     <div class="price-card">
       <div class="price-tier">Free</div>
-      <div class="price-amount">$0 <span>/ month</span></div>
-      <div class="price-desc">For trying it out.</div>
+      <div class="price-amount">₹0 <span>/ month</span></div>
+      <div class="price-desc">250 credits/month — enough to try it out.</div>
       <ul class="price-features">
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Limited monthly generations</li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Image mode</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> ~5 images per month</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Image mode only</li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Generation history</li>
       </ul>
       <a href="/signup.html" class="btn btn-ghost btn-block">Get started</a>
@@ -62,10 +80,10 @@
 
     <div class="price-card featured">
       <div class="price-tier">Pro</div>
-      <div class="price-amount">$19 <span>/ month</span></div>
-      <div class="price-desc">For regular creators.</div>
+      <div class="price-amount">₹1,500 <span>/ month</span></div>
+      <div class="price-desc">15,000 credits — for regular creators.</div>
       <ul class="price-features">
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Higher monthly generation limit</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> ~300 images, or mix with reels/video</li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Image, Reel &amp; Video modes</li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Reference image uploads</li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Priority generation queue</li>
@@ -75,24 +93,51 @@
 
     <div class="price-card">
       <div class="price-tier">Business</div>
-      <div class="price-amount">$49 <span>/ month</span></div>
-      <div class="price-desc">For teams and higher volume.</div>
+      <div class="price-amount">₹4,000 <span>/ month</span></div>
+      <div class="price-desc">40,000 credits — for teams and higher volume.</div>
       <ul class="price-features">
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Everything in Pro</li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Multiple team members</li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Social account auto-posting</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Team seats with shared history</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Invite members by email</li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Priority support</li>
       </ul>
       <a href="/signup.html" class="btn btn-ghost btn-block">Get started</a>
     </div>
   </div>
 
+  <div style="margin-top:40px;">
+    <h2 style="font-family:'Fraunces', serif; font-weight:500; font-size:20px; margin-bottom:4px;">Need more credits?</h2>
+    <p style="color:var(--muted); font-size:13.5px; margin:0;">Top up anytime, on any plan.</p>
+    <div class="topup-grid">
+      <div class="topup-card">
+        <div class="topup-price">₹100</div>
+        <div class="topup-credits">900 credits</div>
+      </div>
+      <div class="topup-card">
+        <div class="topup-price">₹500</div>
+        <div class="topup-credits">5,000 credits</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:40px;">
+    <h2 style="font-family:'Fraunces', serif; font-weight:500; font-size:20px; margin-bottom:10px;">What one credit buys</h2>
+    <table class="cost-table">
+      <tr><th>Action</th><th>Credits</th><th>Retail price</th></tr>
+      <tr><td>Image</td><td>50</td><td>₹5</td></tr>
+      <tr><td>Reel (6s)</td><td>1,000</td><td>₹100</td></tr>
+      <tr><td>Video (20s)</td><td>3,500</td><td>₹350</td></tr>
+    </table>
+  </div>
+
   <div class="note-box">
-    These prices and limits are placeholders for now — nothing here is
-    connected to real billing yet. Every account currently shows as "Free"
-    regardless of what's picked. Wiring this up for real needs a payment
-    processor (Stripe is the standard choice) plus usage metering tied to
-    each account's generation count.
+    These numbers come from real cost research (Replicate's actual per-generation
+    pricing, converted to INR, priced at roughly 2× cost for margin) — they're
+    not arbitrary. That said, nothing here is connected to real billing yet.
+    Every account currently shows as "Free" regardless of what's picked.
+    Wiring this up for real needs a payment processor (Razorpay is the
+    natural fit for INR) plus a credit ledger that deducts on each
+    generation and blocks at zero.
   </div>
 </div>
 

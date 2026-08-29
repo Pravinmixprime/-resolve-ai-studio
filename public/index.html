@@ -276,10 +276,6 @@
     color: #57536a; font-size:12.5px; font-family:'JetBrains Mono', monospace;
   }
 
-  @media (max-width: 640px){
-    .prompt-row{ flex-direction:column; }
-    .go-btn{ width:100%; height:48px; }
-  }
   @media (prefers-reduced-motion: reduce){
     * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
@@ -382,6 +378,50 @@
 
   @media (max-width: 640px){
     .showcase-card{ width: 150px; }
+  }
+
+  /* ===== mobile (also relevant for the planned APK wrapper — a WebView
+     is just a narrow viewport with no hover, so everything here matters
+     there too, not just on phone browsers) ===== */
+  @media (max-width: 640px){
+    .wrap{ padding: 0 16px; }
+
+    /* header/nav: index.html's own nav a rule below intentionally
+       overrides the unconditional one earlier in this file (same
+       selector, later in source = wins) so mobile actually gets tighter
+       spacing instead of the 28px desktop margin. */
+    header{ padding: 18px 0; gap: 8px; }
+    .logo{ font-size: 18px; }
+    nav{ gap: 10px; row-gap: 6px; }
+    nav a{ font-size: 12.5px; margin-left: 0; }
+    #navAuth{ margin-left: 0 !important; }
+
+    .hero-inner{ padding: 10px 20px 30px; }
+    .hero-eyebrow{ font-size: 11px; margin-bottom:14px; }
+    .hero .sub{ font-size: 15px; }
+    .hero-cta{ padding: 13px 24px; font-size: 14px; }
+
+    /* console toolbar: mode toggle + attach + mic + voice settings all
+       fighting for space in one row — wrap them instead of squeezing. */
+    .console-toolbar{ flex-wrap: wrap; row-gap: 10px; }
+    .console-left{ flex-wrap: wrap; row-gap: 8px; }
+    .mode-toggle button{ padding: 6px 10px; font-size: 12px; }
+    textarea{ font-size: 15px; } /* keeps iOS Safari from auto-zooming on focus */
+
+    /* voice settings popover is 280px fixed — wider than a lot of phones
+       once you subtract the console's own padding. Clamp it and anchor
+       to the console's edge instead of overflowing off-screen. */
+    .voice-settings-panel{
+      width: min(280px, calc(100vw - 64px));
+      left: auto; right: -8px;
+    }
+
+    .grid{ grid-template-columns: 1fr 1fr; gap: 10px; }
+  }
+
+  @media (max-width: 400px){
+    .grid{ grid-template-columns: 1fr; }
+    .hero h1{ font-size: 32px; }
   }
 </style>
 </head>
