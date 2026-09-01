@@ -56,7 +56,7 @@ app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // ---- auth ----
 app.post('/api/auth/signup', async (req, res) => {
-  const { name, email, password } = req.body || {};
+  const { name, email, password, referralCode } = req.body || {};
   if (!name || !email || !password) {
     return res.status(400).json({ error: 'Name, email, and password are all required.' });
   }
@@ -69,7 +69,22 @@ app.post('/api/auth/signup', async (req, res) => {
   const passwordHash = await bcrypt.hash(password, 10);
   const user = db.createUser({ name, email, passwordHash });
   req.session.userId = user.id;
-  res.json({ user: db.toPublicUser(user) });
+
+  // A referral code is entirely optional and never blocks signup — a
+  // mistyped or missing code just means no bonus, not an error.
+  let referralApplied = false;
+  if (referralCode && typeof referralCode === 'string') {
+    const referrer = db.findUserByReferralCode(referralCode.trim().toUpperCase());
+    if (referrer) {
+      db.updateUser(user.id, { referredBy: referrer.id });
+      db.addCredits(user.id, REFERRAL_BONUS_NEW_USER);
+      db.creditReferralBonus(referrer.id, REFERRAL_BONUS_REFERRER);
+      referralApplied = true;
+    }
+  }
+
+  const finalUser = db.findUserById(user.id);
+  res.json({ user: db.toPublicUser(finalUser), referralApplied, referralBonus: referralApplied ? REFERRAL_BONUS_NEW_USER : 0 });
 });
 
 app.post('/api/auth/login', async (req, res) => {
@@ -246,8 +261,25 @@ app.get('/api/credits/me', requireAuth, (req, res) => {
   res.json({ credits: user.credits || 0, costs: CREDIT_COSTS });
 });
 
+app.get('/api/referrals/me', requireAuth, (req, res) => {
+  const user = db.findUserById(req.session.userId);
+  const referred = db.getReferralsForUser(user.id);
+  res.json({
+    code: user.referralCode,
+    referredCount: referred.length,
+    creditsEarned: user.referralCreditsEarned || 0,
+    referred,
+    bonusPerReferral: REFERRAL_BONUS_REFERRER,
+    newUserBonus: REFERRAL_BONUS_NEW_USER,
+  });
+});
+
 app.get('/api/payments/config', (req, res) => {
-  res.json({ configured: razorpayConfigured, keyId: razorpayConfigured ? RAZORPAY_KEY_ID : null });
+  res.json({
+    configured: razorpayConfigured,
+    keyId: razorpayConfigured ? RAZORPAY_KEY_ID : null,
+    testRechargeAllowed: allowTestRecharge,
+  });
 });
 
 // Step 1 of the real flow: create a Razorpay order for the amount BEFORE
@@ -318,9 +350,23 @@ app.post('/api/payments/verify', requireAuth, (req, res) => {
 // zero) before Razorpay was wired in. Once real keys are configured, it's
 // disabled outright: leaving it live alongside real payment would let
 // anyone grant themselves free credits by calling it directly.
+// Test-only recharge, for exercising the credit system (balances,
+// deduction, blocking at zero) without a real payment. This is OFF by
+// default and stays off unless explicitly enabled — deliberately not
+// tied to "Razorpay isn't configured", since forgetting to set Razorpay
+// keys on a host is exactly the kind of accident that should never
+// result in free credits. To use it locally, set ALLOW_TEST_RECHARGE=true
+// in server/.env. There is no default under which this grants credits
+// without that explicit flag.
+const allowTestRecharge = process.env.ALLOW_TEST_RECHARGE === 'true';
+
 app.post('/api/credits/recharge', requireAuth, (req, res) => {
-  if (razorpayConfigured) {
-    return res.status(403).json({ error: 'Direct recharge is disabled now that real payment is configured. Use the checkout flow instead.' });
+  if (!allowTestRecharge) {
+    return res.status(403).json({
+      error: razorpayConfigured
+        ? 'Direct recharge is disabled now that real payment is configured. Use the checkout flow instead.'
+        : 'Payment isn\u2019t set up on this server yet — recharging isn\u2019t available.',
+    });
   }
   const { amountRupees } = req.body || {};
   const amount = Number(amountRupees);
@@ -399,6 +445,13 @@ const TTS_MODEL = process.env.TTS_MODEL || '';
 // (1 credit = ₹0.10). These are deliberately NOT proportional to raw
 // provider cost alone; they include margin, same as the pricing page.
 const CREDIT_COSTS = { image: 50, reel: 1000, video: 3500 };
+
+// Refer & earn: the referrer gets a flat bonus once their code is used at
+// signup; the new user gets extra starting credits on top of the normal
+// free allowance, as an incentive to actually use a code instead of
+// signing up directly.
+const REFERRAL_BONUS_REFERRER = 200;
+const REFERRAL_BONUS_NEW_USER = 100;
 
 async function runReplicate(model, input) {
   if (!REPLICATE_API_TOKEN) {

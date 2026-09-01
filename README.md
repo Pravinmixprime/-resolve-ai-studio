@@ -70,6 +70,29 @@ Runway or Luma directly (video, more control, pricier), Stability AI
    ```
 5. Open `http://localhost:3000`.
 
+## Recharge requires real payment — no default fallback to free credits
+
+Previously, if Razorpay wasn't configured, recharging fell back to directly
+granting credits — useful for testing, but genuinely risky as a *default*,
+since forgetting to add `RAZORPAY_KEY_ID`/`RAZORPAY_KEY_SECRET` anywhere
+(e.g. on Render) would silently mean free credits for anyone. That fallback
+is now **off by default everywhere**, regardless of whether Razorpay is
+configured. It only turns on if you explicitly set
+`ALLOW_TEST_RECHARGE=true` in `server/.env` — never set this anywhere real
+users can reach. With nothing configured, recharging simply doesn't work
+and says so plainly, rather than quietly giving credits away.
+
+## Refer & Earn
+
+Every account gets a unique 8-character referral code (`refer.html`, and in
+the "Refer & Earn" link in the account menu) — share the code or a direct
+signup link (`signup.html?ref=CODE`, which pre-fills the code field). When
+someone signs up using a code: the new person gets a bonus 100 credits on
+top of the normal 250 free credits, and whoever referred them gets 200
+credits immediately. A mistyped or missing code never blocks signup — it
+just means no bonus. The referral page shows your code, a shareable link,
+and a running count of who's joined and how many credits you've earned.
+
 ## Real payment (Razorpay)
 
 Recharging credits now uses **real payment** when configured — Razorpay's

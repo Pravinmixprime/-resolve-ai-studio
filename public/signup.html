@@ -33,6 +33,9 @@
       <label for="password">Password</label>
       <input type="password" id="password" required autocomplete="new-password" minlength="8">
 
+      <label for="referralCode">Referral code (optional)</label>
+      <input type="text" id="referralCode" placeholder="e.g. A1B2C3D4" style="text-transform:uppercase;">
+
       <div class="form-error" id="formError"></div>
 
       <button type="submit" class="btn btn-primary btn-block" style="margin-top:22px;" id="submitBtn">Create account</button>
@@ -46,6 +49,12 @@
 <script src="/app.js"></script>
 <script>
   Resolve.initNav();
+
+  // A referral link looks like signup.html?ref=A1B2C3D4 — pre-fill (but
+  // keep editable) so someone can also just type a code they were given
+  // verbally or via a non-link channel.
+  const refFromUrl = new URLSearchParams(window.location.search).get('ref');
+  if (refFromUrl) document.getElementById('referralCode').value = refFromUrl.toUpperCase();
 
   const form = document.getElementById('signupForm');
   const errorEl = document.getElementById('formError');
@@ -65,11 +74,13 @@
           name: document.getElementById('name').value,
           email: document.getElementById('email').value,
           password: document.getElementById('password').value,
+          referralCode: document.getElementById('referralCode').value,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Sign up failed.');
-      window.location.href = '/';
+      const params = new URLSearchParams(window.location.search);
+      window.location.href = params.get('next') || '/';
     } catch (err) {
       errorEl.textContent = err.message;
       errorEl.classList.add('show');

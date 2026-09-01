@@ -58,6 +58,15 @@ function findUserById(id){
   return db.users.find(u => u.id === id) || null;
 }
 
+function generateReferralCode(){
+  const db = readDb();
+  let code;
+  do {
+    code = crypto.randomBytes(4).toString('hex').toUpperCase(); // 8 chars, e.g. "A1B2C3D4"
+  } while (db.users.some(u => u.referralCode === code));
+  return code;
+}
+
 function createUser({ name, email, passwordHash }){
   const db = readDb();
   const user = {
@@ -67,6 +76,9 @@ function createUser({ name, email, passwordHash }){
     passwordHash,
     plan: 'free',
     credits: 250, // matches the Free plan's monthly allowance
+    referralCode: generateReferralCode(),
+    referredBy: null,          // another user's id, if they signed up via a referral link
+    referralCreditsEarned: 0,  // running total this user has earned by referring others
     teamId: null,   // a user belongs to at most one team in this starter
     teamRole: null, // 'owner' | 'member', meaningful only when teamId is set
     createdAt: new Date().toISOString(),
@@ -104,6 +116,30 @@ function addCredits(userId, amount){
   user.credits = (user.credits || 0) + amount;
   writeDb(db);
   return user;
+}
+
+// ---- referrals ----
+function findUserByReferralCode(code){
+  const db = readDb();
+  return db.users.find(u => u.referralCode === code) || null;
+}
+
+// Credits the referrer and records the running total in one write.
+function creditReferralBonus(referrerId, amount){
+  const db = readDb();
+  const user = db.users.find(u => u.id === referrerId);
+  if (!user) return null;
+  user.credits = (user.credits || 0) + amount;
+  user.referralCreditsEarned = (user.referralCreditsEarned || 0) + amount;
+  writeDb(db);
+  return user;
+}
+
+function getReferralsForUser(userId){
+  const db = readDb();
+  return db.users
+    .filter(u => u.referredBy === userId)
+    .map(u => ({ name: u.name, joinedAt: u.createdAt }));
 }
 
 // ---- payment orders (Razorpay) ----
@@ -288,6 +324,7 @@ function toPublicUser(user){
 module.exports = {
   findUserByEmail, findUserById, createUser, updateUser,
   deductCredits, addCredits,
+  findUserByReferralCode, creditReferralBonus, getReferralsForUser,
   createPaymentOrder, findPaymentOrder, markPaymentCredited,
   createTeam, findTeamById, updateTeam, getTeamMembers, setUserTeam, removeUserFromTeam,
   createInvite, findInviteByToken, markInviteAccepted, getPendingInvites, deleteInvite,

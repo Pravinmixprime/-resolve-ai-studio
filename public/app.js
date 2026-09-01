@@ -54,6 +54,7 @@ const Resolve = (function(){
           <a href="/profile.html">Profile</a>
           <a href="/history.html">History</a>
           <a href="/team.html">Team</a>
+          <a href="/refer.html">Refer &amp; Earn</a>
           <a href="/settings.html">Settings</a>
           <a href="/pricing.html">Pricing</a>
         </nav>

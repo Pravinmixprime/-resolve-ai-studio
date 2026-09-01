@@ -235,8 +235,11 @@
 
     if (paymentConfig && paymentConfig.configured){
       await payWithRazorpay(amount, user);
-    } else {
+    } else if (paymentConfig && paymentConfig.testRechargeAllowed){
       await payWithDemoRecharge(amount);
+    } else {
+      errorEl.textContent = "Payment isn't set up yet on this site — recharging isn't available right now.";
+      errorEl.classList.add('show');
     }
   }
 
