@@ -76,7 +76,7 @@
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Image mode only</li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Generation history</li>
       </ul>
-      <a href="/signup.html" class="btn btn-ghost btn-block">Get started</a>
+      <a href="/signup.html" class="btn btn-ghost btn-block plan-cta" data-plan-amount="0">Get started</a>
     </div>
 
     <div class="price-card featured">
@@ -89,7 +89,7 @@
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Reference image uploads</li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Priority generation queue</li>
       </ul>
-      <a href="/signup.html" class="btn btn-primary btn-block">Get started</a>
+      <a href="/signup.html" class="btn btn-primary btn-block plan-cta" data-plan-amount="1500">Get started</a>
     </div>
 
     <div class="price-card">
@@ -102,7 +102,7 @@
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Invite members by email</li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Priority support</li>
       </ul>
-      <a href="/signup.html" class="btn btn-ghost btn-block">Get started</a>
+      <a href="/signup.html" class="btn btn-ghost btn-block plan-cta" data-plan-amount="4000">Get started</a>
     </div>
   </div>
 
@@ -151,7 +151,31 @@
 
 <script src="/app.js"></script>
 <script>
-  Resolve.initNav();
+  (async function(){
+    const user = await Resolve.initNav();
+
+    // "Get started" on a plan card only means "sign up" for someone who
+    // isn't logged in yet. For someone already signed in, it doesn't make
+    // sense to send them back through registration — the useful action is
+    // to actually recharge for that plan's credit amount, using the same
+    // real payment flow as the calculator below.
+    document.querySelectorAll('.plan-cta').forEach(btn => {
+      const amount = Number(btn.dataset.planAmount);
+      btn.addEventListener('click', (e) => {
+        if (!user) return; // not logged in — let the normal /signup.html link happen
+        e.preventDefault();
+        if (amount <= 0){
+          // Free plan — nothing to pay for, just take them to the console.
+          window.location.href = '/#create';
+          return;
+        }
+        const amountInput = document.getElementById('customAmount');
+        amountInput.value = amount;
+        amountInput.dispatchEvent(new Event('input'));
+        document.getElementById('rechargeSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+  })();
 
   // Mirrors the server's bonus-tier math (server/index.js: creditsForRupees)
   // for display only — the server recomputes this itself and is the only
